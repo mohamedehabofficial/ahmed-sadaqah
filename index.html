@@ -582,6 +582,15 @@ body.has-player main { padding-bottom: 120px; }
 .hadith-text { font-family: var(--serif); font-size: 1.02rem; line-height: 1.95; margin: 0 0 10px; text-align: right; }
 .hadith-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--ink-soft); font-size: .74rem; border-top: 1px solid var(--line); padding-top: 8px; }
 .hadith-grade { color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; }
+
+/* وضع المصحف */
+.mode-bar { display: flex; gap: 6px; padding: 10px 0 2px; }
+.mode-bar .seg { flex: 1 1 0; font: inherit; font-size: .84rem; padding: 8px 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); border-radius: 10px; cursor: pointer; }
+.mode-bar .seg.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mushaf { font-family: var(--quran); font-size: 1.45rem; line-height: 2.15; text-align: justify; padding: 0 2px 28px; overflow-wrap: normal; word-break: normal; }
+.mushaf .m-ayah { border-radius: 4px; transition: background-color .3s; }
+.mushaf .m-ayah.is-target { background: var(--accent-soft); }
+.ayah-mark { display: inline; font-family: var(--ui); font-size: .46em; color: var(--gold); border: 1px solid var(--gold); border-radius: 999px; padding: 0 .32em; margin: 0 .2em; line-height: 1.7; }
 </style>
 </head>
 <body>
@@ -932,6 +941,7 @@ body.has-player main { padding-bottom: 120px; }
 
   var LS = {
     bookmark: 'sj.bookmark',
+    readerMode: 'sj.readerMode',
     khatma: 'sj.khatma',
     city: 'sj.city',
     coords: 'sj.coords',
@@ -1154,25 +1164,54 @@ body.has-player main { padding-bottom: 120px; }
       });
       select.addEventListener('change', function () { location.hash = '#/quran/' + select.value; });
 
+      var mode = store.get(LS.readerMode, 'mushaf') === 'list' ? 'list' : 'mushaf';
       var ayahNodes = [];
-      var ayahWrap = h('div', { class: 'ayahs' });
-      surah.ayahs.forEach(function (text, i) {
-        var p = h('p', { class: 'ayah', id: 'ayah-' + (i + 1) },
-          h('span', { class: 'ayah-text' }, text),
-          h('span', { class: 'ayah-num' }, ar(i + 1))
-        );
-        ayahNodes.push(p);
-        ayahWrap.append(p);
-      });
+      var body = h('div', { class: 'reader-body' });
+      var btnMushaf = h('button', { class: 'seg', type: 'button', 'aria-pressed': 'false' }, 'مصحف');
+      var btnList = h('button', { class: 'seg', type: 'button', 'aria-pressed': 'false' }, 'آية آية');
+
+      function paintToggle() {
+        btnMushaf.className = 'seg' + (mode === 'mushaf' ? ' is-on' : '');
+        btnList.className = 'seg' + (mode === 'list' ? ' is-on' : '');
+        btnMushaf.setAttribute('aria-pressed', mode === 'mushaf' ? 'true' : 'false');
+        btnList.setAttribute('aria-pressed', mode === 'list' ? 'true' : 'false');
+      }
+
+      function build() {
+        body.textContent = '';
+        ayahNodes = [];
+        if (mode === 'mushaf') {
+          var page = h('div', { class: 'mushaf' });
+          surah.ayahs.forEach(function (text, i) {
+            var span = h('span', { class: 'm-ayah', id: 'ayah-' + (i + 1), 'data-n': String(i + 1) }, text);
+            span.append(h('span', { class: 'ayah-mark', 'aria-hidden': 'true' }, ar(i + 1)));
+            page.append(span);
+            ayahNodes.push(span);
+          });
+          body.append(page);
+        } else {
+          var wrap = h('div', { class: 'ayahs' });
+          surah.ayahs.forEach(function (text, i) {
+            var p = h('p', { class: 'ayah', id: 'ayah-' + (i + 1), 'data-n': String(i + 1) },
+              h('span', { class: 'ayah-text' }, text),
+              h('span', { class: 'ayah-num' }, ar(i + 1))
+            );
+            wrap.append(p);
+            ayahNodes.push(p);
+          });
+          body.append(wrap);
+        }
+      }
 
       var node = h('div', null,
         h('div', { class: 'reader-bar' }, select),
+        h('div', { class: 'mode-bar', role: 'group', 'aria-label': 'طريقة العرض' }, btnMushaf, btnList),
         h('div', { class: 'surah-head' },
           h('h1', null, 'سورة ' + surah.name),
           h('div', { class: 'meta' }, surahMeta(surah))
         ),
         n === 9 ? null : h('div', { class: 'basmala' }, data.basmala),
-        ayahWrap,
+        body,
         h('p', { class: 'bookmark-note', id: 'bm-note' }, ''),
         h('div', { class: 'reader-nav' },
           n > 1 ? h('a', { class: 'btn', href: '#/quran/' + (n - 1) }, 'السورة السابقة') : null,
@@ -1180,43 +1219,66 @@ body.has-player main { padding-bottom: 120px; }
         )
       );
 
+      build();
+      paintToggle();
+
       function mount() {
-        var saveTimer = null;
         var note = node.querySelector('#bm-note');
         var observer = null;
+        var saveTimer = null;
+        var detach = null;
 
-        // نحفظ السورة فورًا، ثم نحدّث الآية مع التمرير
-        store.set(LS.bookmark, { surah: n, ayah: target || 1, at: Date.now() });
-
-        if ('IntersectionObserver' in window) {
-          var visible = {};
-          observer = new IntersectionObserver(function (entries) {
-            entries.forEach(function (e) {
-              var idx = parseInt(e.target.id.replace('ayah-', ''), 10);
-              if (e.isIntersecting) visible[idx] = true; else delete visible[idx];
-            });
-            var keys = Object.keys(visible).map(Number).sort(function (a, b) { return a - b; });
-            if (!keys.length) return;
+        function attach() {
+          if (detach) detach();
+          if (target) store.set(LS.bookmark, { surah: n, ayah: target, at: Date.now() });
+          if ('IntersectionObserver' in window) {
+            var visible = {};
+            observer = new IntersectionObserver(function (entries) {
+              entries.forEach(function (e) {
+                var idx = parseInt(e.target.getAttribute('data-n'), 10);
+                if (e.isIntersecting) visible[idx] = true; else delete visible[idx];
+              });
+              var keys = Object.keys(visible).map(Number).sort(function (a, b) { return a - b; });
+              if (!keys.length) return;
+              if (saveTimer) clearTimeout(saveTimer);
+              saveTimer = setTimeout(function () {
+                store.set(LS.bookmark, { surah: n, ayah: keys[0], at: Date.now() });
+                if (note) note.textContent = 'تم حفظ موضعك عند الآية ' + ar(keys[0]);
+              }, 500);
+            }, { rootMargin: '-72px 0px -55% 0px', threshold: 0 });
+            ayahNodes.forEach(function (el) { observer.observe(el); });
+          }
+          var el = target && ayahNodes[target - 1];
+          if (el) {
+            el.scrollIntoView({ block: 'center' });
+            el.classList.add('is-target');
+            setTimeout(function () { el.classList.remove('is-target'); }, 2600);
+            if (note) note.textContent = 'الآية ' + ar(target) + ' — ' + surah.name;
+            target = 0;
+          }
+          detach = function () {
+            if (observer) { observer.disconnect(); observer = null; }
             if (saveTimer) clearTimeout(saveTimer);
-            saveTimer = setTimeout(function () {
-              store.set(LS.bookmark, { surah: n, ayah: keys[0], at: Date.now() });
-              if (note) note.textContent = 'تم حفظ موضعك عند الآية ' + ar(keys[0]);
-            }, 500);
-          }, { rootMargin: '-72px 0px -55% 0px', threshold: 0 });
-          ayahNodes.forEach(function (el) { observer.observe(el); });
+          };
         }
-        onLeave(function () {
-          if (observer) observer.disconnect();
-          if (saveTimer) clearTimeout(saveTimer);
-        });
 
-        if (target && ayahNodes[target - 1]) {
-          var el = ayahNodes[target - 1];
-          el.scrollIntoView({ block: 'center' });
-          el.classList.add('is-target');
-          setTimeout(function () { el.classList.remove('is-target'); }, 2600);
-          if (note) note.textContent = 'الآية ' + ar(target) + ' — ' + surah.name;
+        function setMode(m) {
+          if (m === mode) return;
+          var cur = store.get(LS.bookmark, null);
+          var keep = target || ((cur && cur.surah === n && cur.ayah) ? cur.ayah : 1);
+          mode = m;
+          store.set(LS.readerMode, m);
+          paintToggle();
+          build();
+          target = keep;
+          attach();
         }
+
+        btnMushaf.addEventListener('click', function () { setMode('mushaf'); });
+        btnList.addEventListener('click', function () { setMode('list'); });
+
+        attach();
+        onLeave(function () { if (detach) detach(); });
       }
 
       return { node: node, title: 'سورة ' + surah.name, mount: mount };

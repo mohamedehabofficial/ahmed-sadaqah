@@ -585,6 +585,23 @@ body.has-player main { padding-bottom: 120px; }
 .duaa-ref { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: .74rem; }
 .duaa-grade { color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; }
 
+/* الخطب والمحاضرات */
+.sheikh-note { margin: 6px 0 0; }
+.vid-topic { font-family: var(--serif); font-size: 1.02rem; margin: 18px 0 8px; color: var(--accent-ink); }
+.vid-grid { display: grid; gap: 10px; }
+.vid-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.vid-btn { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: start; font: inherit; color: inherit; }
+.vid-thumb { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--surface-2); }
+.vid-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vid-play { position: absolute; inset: 0; display: grid; place-items: center; }
+.vid-play span { width: 52px; height: 52px; border-radius: 50%; background: rgba(47,93,80,.92); display: grid; place-items: center; }
+.vid-play svg { width: 24px; height: 24px; fill: #fff; }
+.vid-meta { padding: 10px 12px 12px; }
+.vid-title { display: block; font-weight: 600; font-size: .95rem; }
+.vid-sub { display: block; color: var(--ink-soft); font-size: .78rem; margin-top: 2px; }
+.vid-frame { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.vid-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
 /* وضع المصحف */
 .mode-bar { display: flex; gap: 6px; padding: 10px 0 2px; }
 .mode-bar .seg { flex: 1 1 0; font: inherit; font-size: .84rem; padding: 8px 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); border-radius: 10px; cursor: pointer; }
@@ -994,6 +1011,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
   function needAdhkar() { return window.ADHKAR_DATA ? Promise.resolve() : loadScript('adhkar-data.js'); }
   function needHadith() { return window.HADITH_DATA ? Promise.resolve() : loadScript('hadith-data.js'); }
   function needDuaa() { return window.DUAA_DATA ? Promise.resolve() : loadScript('duaa-data.js'); }
+  function needKhutab() { return window.KHUTAB_DATA ? Promise.resolve() : loadScript('khutab-data.js'); }
 
   function loadingBox(label) {
     return h('p', { class: 'muted center', style: 'padding:40px 0' }, label || 'جارٍ التحميل…');
@@ -1054,6 +1072,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
     else if (r.name === 'khutbah') { fn = r.a ? views.khutbahSeries : views.khutbah; if (r.a) backTarget = '#/khutbah'; }
     else if (r.name === 'adhkar') { fn = r.a ? views.adhkarChapter : views.adhkar; if (r.a) backTarget = '#/adhkar'; }
     else if (r.name === 'duaa') { fn = r.a ? views.duaaChapter : views.duaa; if (r.a) backTarget = '#/duaa'; }
+    else if (r.name === 'sheikhs') { fn = r.a ? views.sheikh : views.sheikhs; if (r.a) backTarget = '#/sheikhs'; }
     else if (r.name === 'hadith') { fn = views.hadith; }
     else fn = views[r.name] || views.home;
     if (!booted) {
@@ -1107,7 +1126,8 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
       linkRow({ href: '#/adhkar', icon: 'beads', title: 'الأذكار', sub: 'أذكار الصباح والمساء والنوم والمنزل وبعد الصلاة' }),
       linkRow({ href: '#/duaa', icon: 'beads', title: 'الدعاء', sub: 'للميت، وللتوفيق والنجاح، ولتيسير الأمور — بنصّه ومرجعه' }),
       linkRow({ href: '#/hadith', icon: 'scroll', title: 'أحاديث صحيحة', sub: 'من الصحيحين والسنن، بنصّها وتخريجها' }),
-      linkRow({ href: '#/khutbah', icon: 'mic', title: 'الخطب', sub: 'خطب الجمعة مسموعة' }),
+      linkRow({ href: '#/sheikhs', icon: 'mic', title: 'خطب ومحاضرات', sub: 'للشيخ عثمان الخميس والشيخ مصطفى العدوي — من قنواتهم الرسمية' }),
+      linkRow({ href: '#/khutbah', icon: 'head', title: 'الخطب المسموعة', sub: 'خطب الجمعة مسموعة' }),
       linkRow({ href: '#/prayer', icon: 'clock', title: 'مواقيت الصلاة', sub: 'لموقعك أو لمدينتك' }),
       linkRow({ href: '#/khatma', icon: 'check', title: 'الختمة', sub: 'ختمة شخصية تُحفظ على جهازك' }),
       linkRow({ href: '#/photos', icon: 'image', title: 'صور أحمد', sub: 'صوره وما شاركه من كلام' })
@@ -1641,6 +1661,84 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
         h('p', { class: 'muted small', style: 'margin-top:18px' }, 'المصدر: حصن المسلم \u2014 hisnmuslim.com')
       );
       return { node: node, title: ch.title };
+    });
+  };
+
+  /* =========================================================
+     خطب ومحاضرات الشيخين
+     ========================================================= */
+  views.sheikhs = function () {
+    return needKhutab().then(function () {
+      var data = window.KHUTAB_DATA;
+      var list = h('ul', { class: 'row-list' });
+      data.sheikhs.forEach(function (s) {
+        var n = 0;
+        s.topics.forEach(function (t) { n += t.items.length; });
+        list.append(h('li', null,
+          h('a', { class: 'row', href: '#/sheikhs/' + s.id },
+            h('span', { class: 'row-num' }, icon('mic')),
+            h('span', { class: 'row-main' },
+              h('span', { class: 'row-title', text: s.name }),
+              h('span', { class: 'row-sub', text: ar(n) + ' مقطعًا من قناته الرسمية' })
+            ),
+            h('span', { class: 'row-go', 'aria-hidden': 'true' }, '\u2039')
+          )
+        ));
+      });
+      var node = h('div', null,
+        h('p', { class: 'muted small', style: 'margin:14px 0 0' }, 'تُشغَّل المقاطع من يوتيوب مباشرة داخل الصفحة، ولا نُعيد نشر مواد الشيخين.'),
+        list,
+        h('p', { class: 'muted small', style: 'margin-top:18px' }, 'المصدر: القنوات الرسمية للشيخين على يوتيوب.')
+      );
+      return { node: node, title: 'خطب ومحاضرات' };
+    });
+  };
+
+  views.sheikh = function (r) {
+    return needKhutab().then(function () {
+      var data = window.KHUTAB_DATA;
+      var id = String(r.a || '');
+      var sh = data.sheikhs.filter(function (x) { return x.id === id; })[0];
+      if (!sh) { location.hash = '#/sheikhs'; return { node: h('div'), title: 'خطب ومحاضرات' }; }
+      var box = h('div');
+      sh.topics.forEach(function (t) {
+        box.append(h('h2', { class: 'vid-topic' }, t.title));
+        var grid = h('div', { class: 'vid-grid' });
+        t.items.forEach(function (it) {
+          var card = h('div', { class: 'vid-card' });
+          var btn = h('button', { class: 'vid-btn', type: 'button' },
+            h('span', { class: 'vid-thumb' },
+              h('img', { src: 'https://i.ytimg.com/vi/' + it.v + '/mqdefault.jpg', alt: '', loading: 'lazy', width: '320', height: '180' }),
+              h('span', { class: 'vid-play' }, h('span', null, icon('play')))
+            ),
+            h('span', { class: 'vid-meta' },
+              h('span', { class: 'vid-title', text: it.t }),
+              h('span', { class: 'vid-sub', text: it.s })
+            )
+          );
+          btn.addEventListener('click', function () {
+            var frame = h('div', { class: 'vid-frame' },
+              h('iframe', {
+                src: 'https://www.youtube-nocookie.com/embed/' + it.v + '?autoplay=1&rel=0&playsinline=1',
+                title: it.t, allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture',
+                allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin'
+              })
+            );
+            card.textContent = '';
+            card.append(frame);
+          });
+          card.append(btn);
+          grid.append(card);
+        });
+        box.append(grid);
+      });
+      var node = h('div', null,
+        h('h1', null, sh.name),
+        h('p', { class: 'muted small sheikh-note' }, sh.note),
+        h('p', { class: 'muted small' }, h('a', { href: sh.channel, target: '_blank', rel: 'noopener' }, 'القناة الرسمية على يوتيوب ' + sh.handle)),
+        box
+      );
+      return { node: node, title: sh.name };
     });
   };
 

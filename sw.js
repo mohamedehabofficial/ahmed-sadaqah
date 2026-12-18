@@ -1,5 +1,5 @@
 /* عامل الخدمة: يعمل الصفحة دون اتصال بعد أول زيارة. آمن لأي استضافة ثابتة. */
-var CACHE = 'ahmed-sadaqah-flat-v4';
+var CACHE = 'ahmed-sadaqah-flat-v5';
 var CORE = [
   './index.html',
   './manifest.webmanifest',
@@ -8,6 +8,7 @@ var CORE = [
   './khutbah-data.js',
   './adhkar-data.js',
   './hadith-data.js',
+  './duaa-data.js',
   './photos.json',
   './amiri-400.woff2',
   './amiri-700.woff2',

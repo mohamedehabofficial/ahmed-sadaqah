@@ -582,6 +582,8 @@ body.has-player main { padding-bottom: 120px; }
 .hadith-text { font-family: var(--serif); font-size: 1.02rem; line-height: 1.95; margin: 0 0 10px; text-align: right; }
 .hadith-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--ink-soft); font-size: .74rem; border-top: 1px solid var(--line); padding-top: 8px; }
 .hadith-grade { color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; }
+.duaa-ref { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: .74rem; }
+.duaa-grade { color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; }
 
 /* وضع المصحف */
 .mode-bar { display: flex; gap: 6px; padding: 10px 0 2px; }
@@ -991,6 +993,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
   function needKhutbah() { return window.KHUTBAH_DATA ? Promise.resolve() : loadScript('khutbah-data.js'); }
   function needAdhkar() { return window.ADHKAR_DATA ? Promise.resolve() : loadScript('adhkar-data.js'); }
   function needHadith() { return window.HADITH_DATA ? Promise.resolve() : loadScript('hadith-data.js'); }
+  function needDuaa() { return window.DUAA_DATA ? Promise.resolve() : loadScript('duaa-data.js'); }
 
   function loadingBox(label) {
     return h('p', { class: 'muted center', style: 'padding:40px 0' }, label || 'جارٍ التحميل…');
@@ -1050,6 +1053,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
     else if (r.name === 'listen') { fn = r.a ? views.reciter : views.listen; if (r.a) backTarget = '#/listen'; }
     else if (r.name === 'khutbah') { fn = r.a ? views.khutbahSeries : views.khutbah; if (r.a) backTarget = '#/khutbah'; }
     else if (r.name === 'adhkar') { fn = r.a ? views.adhkarChapter : views.adhkar; if (r.a) backTarget = '#/adhkar'; }
+    else if (r.name === 'duaa') { fn = r.a ? views.duaaChapter : views.duaa; if (r.a) backTarget = '#/duaa'; }
     else if (r.name === 'hadith') { fn = views.hadith; }
     else fn = views[r.name] || views.home;
     if (!booted) {
@@ -1101,6 +1105,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
       linkRow({ href: '#/quran', icon: 'book', title: 'القرآن الكريم', sub: quranSub }),
       linkRow({ href: '#/listen', icon: 'head', title: 'استمع', sub: 'تلاوات كاملة لعشرات القرّاء' }),
       linkRow({ href: '#/adhkar', icon: 'beads', title: 'الأذكار', sub: 'أذكار الصباح والمساء والنوم والمنزل وبعد الصلاة' }),
+      linkRow({ href: '#/duaa', icon: 'beads', title: 'الدعاء', sub: 'للميت، وللتوفيق والنجاح، ولتيسير الأمور — بنصّه ومرجعه' }),
       linkRow({ href: '#/hadith', icon: 'scroll', title: 'أحاديث صحيحة', sub: 'من الصحيحين والسنن، بنصّها وتخريجها' }),
       linkRow({ href: '#/khutbah', icon: 'mic', title: 'الخطب', sub: 'خطب الجمعة مسموعة' }),
       linkRow({ href: '#/prayer', icon: 'clock', title: 'مواقيت الصلاة', sub: 'لموقعك أو لمدينتك' }),
@@ -1634,6 +1639,64 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
         ch.note ? h('p', { class: 'muted small' }, ch.note) : null,
         list,
         h('p', { class: 'muted small', style: 'margin-top:18px' }, 'المصدر: حصن المسلم \u2014 hisnmuslim.com')
+      );
+      return { node: node, title: ch.title };
+    });
+  };
+
+  /* =========================================================
+     الدعاء
+     ========================================================= */
+  views.duaa = function () {
+    return needDuaa().then(function () {
+      var data = window.DUAA_DATA;
+      var list = h('ul', { class: 'row-list' });
+      data.chapters.forEach(function (c) {
+        list.append(h('li', null,
+          h('a', { class: 'row', href: '#/duaa/' + c.id },
+            h('span', { class: 'row-num' }, icon('beads')),
+            h('span', { class: 'row-main' },
+              h('span', { class: 'row-title', text: c.title }),
+              h('span', { class: 'row-sub', text: ar(c.items.length) + ' دعاء' })
+            ),
+            h('span', { class: 'row-go', 'aria-hidden': 'true' }, '\u2039')
+          )
+        ));
+      });
+      var node = h('div', null,
+        h('p', { class: 'muted small', style: 'margin:14px 0 0' }, 'الأدعية بنصّها من حصن المسلم والقرآن، ومع كل دعاء مرجعه ودرجة حديثه.'),
+        list,
+        h('p', { class: 'muted small', style: 'margin-top:18px' }, 'المصادر: حصن المسلم (hisnmuslim.com)، ونصوص الأحاديث وأرقامها من sunnah.com عبر fawazahmed0/hadith-api، والقرآن الكريم. وترقيم الأحاديث بحسب النسخة الإلكترونية المستخدمة وقد يختلف قليلًا بين الطبعات.')
+      );
+      return { node: node, title: 'الدعاء' };
+    });
+  };
+
+  views.duaaChapter = function (r) {
+    return needDuaa().then(function () {
+      var data = window.DUAA_DATA;
+      var id = String(r.a || '');
+      var ch = data.chapters.filter(function (c) { return c.id === id; })[0];
+      if (!ch) { location.hash = '#/duaa'; return { node: h('div'), title: 'الدعاء' }; }
+      var list = h('ol', { class: 'dhikr-list' });
+      ch.items.forEach(function (it, i) {
+        list.append(h('li', { class: 'dhikr' },
+          h('div', { class: 'dhikr-top' },
+            h('span', { class: 'dhikr-num' }, ar(i + 1)),
+            h('span', { class: 'dhikr-rep' }, it.g || '')
+          ),
+          h('p', { class: 'dhikr-text' }, it.t),
+          h('div', { class: 'duaa-ref' },
+            h('span', null, it.ref),
+            it.g && it.g !== 'قرآن' ? h('span', { class: 'duaa-grade' }, it.g) : null
+          )
+        ));
+      });
+      var node = h('div', null,
+        h('h1', null, ch.title),
+        ch.note ? h('p', { class: 'muted small' }, ch.note) : null,
+        list,
+        h('p', { class: 'muted small', style: 'margin-top:18px' }, 'المصدر: حصن المسلم والقرآن الكريم، والأحاديث بأرقامها من sunnah.com عبر fawazahmed0/hadith-api.')
       );
       return { node: node, title: ch.title };
     });

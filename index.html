@@ -565,6 +565,23 @@ main {
 
 body.has-player main { padding-bottom: 120px; }
 
+
+/* الأذكار */
+.dhikr-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
+.dhikr { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 14px 12px; box-shadow: var(--shadow); }
+.dhikr-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.dhikr-num { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); display: grid; place-items: center; font-size: .78rem; flex: none; }
+.dhikr-rep { color: var(--ink-soft); font-size: .76rem; flex: 1 1 auto; }
+.dhikr-count { min-width: 46px; height: 34px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: .84rem; cursor: pointer; }
+.dhikr-count.is-done { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dhikr-text { font-family: var(--serif); font-size: 1.1rem; line-height: 2.05; margin: 0; text-align: right; }
+
+/* الأحاديث */
+.hadith-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.hadith-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); }
+.hadith-text { font-family: var(--serif); font-size: 1.02rem; line-height: 1.95; margin: 0 0 10px; text-align: right; }
+.hadith-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--ink-soft); font-size: .74rem; border-top: 1px solid var(--line); padding-top: 8px; }
+.hadith-grade { color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; padding: 1px 8px; }
 </style>
 </head>
 <body>
@@ -876,7 +893,9 @@ body.has-player main { padding-bottom: 120px; }
     image: 'M4 5h16v14H4zM4 16l4.5-4.5 3.5 3.5 3-3L20 17',
     play: 'M8 5v14l11-7z',
     pause: 'M7 5h4v14H7zM13 5h4v14h-4z',
-    next: 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z'
+    next: 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z',
+    beads: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 3v2M12 19v2M3 12h2M19 12h2M6 6l1.5 1.5M16.5 16.5L18 18M18 6l-1.5 1.5M7.5 16.5L6 18',
+    scroll: 'M6 4h12v16H6zM9 9h6M9 13h6M9 17h3'
   };
   function icon(name, cls) {
     var ns = 'http://www.w3.org/2000/svg';
@@ -937,6 +956,8 @@ body.has-player main { padding-bottom: 120px; }
   function needQuran() { return window.QURAN_DATA ? Promise.resolve() : loadScript('quran-data.js'); }
   function needReciters() { return window.RECITERS_DATA ? Promise.resolve() : loadScript('reciters-data.js'); }
   function needKhutbah() { return window.KHUTBAH_DATA ? Promise.resolve() : loadScript('khutbah-data.js'); }
+  function needAdhkar() { return window.ADHKAR_DATA ? Promise.resolve() : loadScript('adhkar-data.js'); }
+  function needHadith() { return window.HADITH_DATA ? Promise.resolve() : loadScript('hadith-data.js'); }
 
   function loadingBox(label) {
     return h('p', { class: 'muted center', style: 'padding:40px 0' }, label || 'جارٍ التحميل…');
@@ -994,6 +1015,8 @@ body.has-player main { padding-bottom: 120px; }
     if (r.name === 'quran') { fn = r.a ? views.reader : views.quran; if (r.a) backTarget = '#/quran'; }
     else if (r.name === 'listen') { fn = r.a ? views.reciter : views.listen; if (r.a) backTarget = '#/listen'; }
     else if (r.name === 'khutbah') { fn = r.a ? views.khutbahSeries : views.khutbah; if (r.a) backTarget = '#/khutbah'; }
+    else if (r.name === 'adhkar') { fn = r.a ? views.adhkarChapter : views.adhkar; if (r.a) backTarget = '#/adhkar'; }
+    else if (r.name === 'hadith') { fn = views.hadith; }
     else fn = views[r.name] || views.home;
     var out = fn(r);
     if (out && out.then) {
@@ -1033,6 +1056,8 @@ body.has-player main { padding-bottom: 120px; }
     var links = h('ul', { class: 'links' },
       linkRow({ href: '#/quran', icon: 'book', title: 'القرآن الكريم', sub: quranSub }),
       linkRow({ href: '#/listen', icon: 'head', title: 'استمع', sub: 'تلاوات كاملة لعشرات القرّاء' }),
+      linkRow({ href: '#/adhkar', icon: 'beads', title: 'الأذكار', sub: 'أذكار الصباح والمساء والنوم والمنزل وبعد الصلاة' }),
+      linkRow({ href: '#/hadith', icon: 'scroll', title: 'أحاديث صحيحة', sub: 'من الصحيحين والسنن، بنصّها وتخريجها' }),
       linkRow({ href: '#/khutbah', icon: 'mic', title: 'الخطب', sub: 'خطب الجمعة مسموعة' }),
       linkRow({ href: '#/prayer', icon: 'clock', title: 'مواقيت الصلاة', sub: 'لموقعك أو لمدينتك' }),
       linkRow({ href: '#/khatma', icon: 'check', title: 'الختمة', sub: 'ختمة شخصية تُحفظ على جهازك' }),
@@ -1050,7 +1075,7 @@ body.has-player main { padding-bottom: 120px; }
       h('nav', { 'aria-label': 'أقسام الصفحة' }, links),
       h('footer', { class: 'site-foot' },
         h('p', null, 'اللهم اجعل ما يُقرأ ويُسمع هنا في ميزان حسناته.'),
-        h('p', null, 'القرآن: مصحف التنزيل عبر alquran.cloud · التلاوات: mp3quran.net · الخطب: archive.org')
+        h('p', null, 'القرآن: مصحف التنزيل عبر alquran.cloud · التلاوات: mp3quran.net · الخطب: archive.org · الأذكار: hisnmuslim.com · الحديث: sunnah.com عبر hadith-api')
       )
     );
 
@@ -1325,6 +1350,97 @@ body.has-player main { padding-bottom: 120px; }
         drawSurahs();
         return { node: node, title: rec.name };
       });
+    });
+  };
+
+  /* =========================================================
+     الأذكار
+     ========================================================= */
+  views.adhkar = function () {
+    return needAdhkar().then(function () {
+      var data = window.ADHKAR_DATA;
+      var list = h('ul', { class: 'row-list' });
+      data.chapters.forEach(function (c) {
+        list.append(h('li', null,
+          h('a', { class: 'row', href: '#/adhkar/' + c.id },
+            h('span', { class: 'row-num' }, icon('beads')),
+            h('span', { class: 'row-main' },
+              h('span', { class: 'row-title', text: c.title }),
+              h('span', { class: 'row-sub', text: ar(c.items.length) + ' ذكرًا' })
+            ),
+            h('span', { class: 'row-go', 'aria-hidden': 'true' }, '\u2039')
+          )
+        ));
+      });
+      var node = h('div', null,
+        h('p', { class: 'muted small', style: 'margin:14px 0 0' }, 'النصوص كما وردت في حصن المسلم، ومع كل ذكر عدد تكراره.'),
+        list,
+        h('p', { class: 'muted small', style: 'margin-top:18px' }, 'المصدر: حصن المسلم \u2014 hisnmuslim.com')
+      );
+      return { node: node, title: 'الأذكار' };
+    });
+  };
+
+  views.adhkarChapter = function (r) {
+    return needAdhkar().then(function () {
+      var data = window.ADHKAR_DATA;
+      var id = String(r.a || '');
+      var ch = data.chapters.filter(function (c) { return c.id === id; })[0];
+      if (!ch) { location.hash = '#/adhkar'; return { node: h('div'), title: 'الأذكار' }; }
+      var list = h('ol', { class: 'dhikr-list' });
+      ch.items.forEach(function (it, i) {
+        var btn = h('button', { class: 'dhikr-count', type: 'button', 'aria-label': 'اضغط للعدّ' }, ar(0));
+        var n = 0;
+        btn.addEventListener('click', function () {
+          n += 1;
+          if (n >= it.r) {
+            btn.textContent = ar(it.r) + ' \u2713';
+            btn.classList.add('is-done');
+          } else {
+            btn.textContent = ar(n);
+          }
+        });
+        list.append(h('li', { class: 'dhikr' },
+          h('div', { class: 'dhikr-top' },
+            h('span', { class: 'dhikr-num' }, ar(i + 1)),
+            h('span', { class: 'dhikr-rep' }, it.r > 1 ? ('تُقال ' + ar(it.r) + ' مرات') : 'تُقال مرة واحدة'),
+            btn
+          ),
+          h('p', { class: 'dhikr-text' }, it.t)
+        ));
+      });
+      var node = h('div', null,
+        h('h1', null, ch.title),
+        ch.note ? h('p', { class: 'muted small' }, ch.note) : null,
+        list,
+        h('p', { class: 'muted small', style: 'margin-top:18px' }, 'المصدر: حصن المسلم \u2014 hisnmuslim.com')
+      );
+      return { node: node, title: ch.title };
+    });
+  };
+
+  /* =========================================================
+     الأحاديث
+     ========================================================= */
+  views.hadith = function () {
+    return needHadith().then(function () {
+      var data = window.HADITH_DATA;
+      var list = h('ul', { class: 'hadith-list' });
+      data.items.forEach(function (it) {
+        list.append(h('li', { class: 'hadith-card' },
+          h('p', { class: 'hadith-text' }, it.t),
+          h('div', { class: 'hadith-meta' },
+            h('span', null, it.c + ' \u00b7 ' + it.b + ' \u00b7 حديث ' + ar(it.n)),
+            h('span', { class: 'hadith-grade' }, it.g)
+          )
+        ));
+      });
+      var node = h('div', null,
+        h('p', { class: 'muted small', style: 'margin:0 0 12px' }, 'أحاديث في بر الوالدين وصلة الرحم والصدقة والزهد، بنصّها وتخريجها.'),
+        list,
+        h('p', { class: 'muted small', style: 'margin-top:18px' }, 'النصوص والتخريج من sunnah.com عبر hadith-api (fawazahmed0). حكم الحديث مذكور مع كل حديث.')
+      );
+      return { node: node, title: 'أحاديث صحيحة' };
     });
   };
 

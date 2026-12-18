@@ -608,7 +608,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 .ascroll-val { color: var(--accent-ink); font-weight: 600; }
 .ascroll-range { width: 100%; margin: 4px 0 2px; accent-color: var(--accent); }
 .ascroll-scale { display: flex; justify-content: space-between; font-size: .68rem; color: var(--ink-soft); }
-.resume-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: .84rem; }
+.resume-bar { position: sticky; top: 56px; z-index: 25; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: .84rem; box-shadow: var(--shadow); }
 .resume-bar[hidden] { display: none; }
 .resume-txt { flex: 1 1 auto; }
 .resume-btn { font: inherit; font-size: .8rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--accent-ink); cursor: pointer; text-decoration: none; }

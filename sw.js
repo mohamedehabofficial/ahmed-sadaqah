@@ -1,5 +1,5 @@
 /* عامل الخدمة: يعمل الصفحة دون اتصال بعد أول زيارة. آمن لأي استضافة ثابتة. */
-var CACHE = 'ahmed-sadaqah-flat-v3';
+var CACHE = 'ahmed-sadaqah-flat-v4';
 var CORE = [
   './index.html',
   './manifest.webmanifest',
@@ -22,7 +22,12 @@ var CORE = [
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      return cache.addAll(CORE);
+      /* جلب كل ملف بلا اعتماد على كاش المتصفح، حتى تصل النسخة الجديدة مع كل إصدار */
+      return Promise.all(CORE.map(function (u) {
+        return fetch(u, { cache: 'reload' }).then(function (res) {
+          if (res && res.ok) return cache.put(u, res);
+        }).catch(function () {});
+      }));
     }).then(function () { return self.skipWaiting(); })
   );
 });

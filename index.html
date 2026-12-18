@@ -608,6 +608,11 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 .ascroll-val { color: var(--accent-ink); font-weight: 600; }
 .ascroll-range { width: 100%; margin: 4px 0 2px; accent-color: var(--accent); }
 .ascroll-scale { display: flex; justify-content: space-between; font-size: .68rem; color: var(--ink-soft); }
+.resume-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: .84rem; }
+.resume-bar[hidden] { display: none; }
+.resume-txt { flex: 1 1 auto; }
+.resume-btn { font: inherit; font-size: .8rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--accent-ink); cursor: pointer; text-decoration: none; }
+.resume-btn:active { background: var(--surface-2); }
 </style>
 </head>
 <body>
@@ -1013,6 +1018,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
   }
 
   var views = {};
+  var booted = false;
 
   function render(view, opts) {
     leave();
@@ -1046,6 +1052,16 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
     else if (r.name === 'adhkar') { fn = r.a ? views.adhkarChapter : views.adhkar; if (r.a) backTarget = '#/adhkar'; }
     else if (r.name === 'hadith') { fn = views.hadith; }
     else fn = views[r.name] || views.home;
+    if (!booted) {
+      booted = true;
+      if (r.name === 'home') {
+        var bm0 = store.get(LS.bookmark, null);
+        if (bm0 && bm0.surah && bm0.ayah) {
+          location.replace('#/quran/' + bm0.surah + '/' + bm0.ayah);
+          return;
+        }
+      }
+    }
     var out = fn(r);
     if (out && out.then) {
       app.textContent = '';
@@ -1175,6 +1191,11 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
       var surah = data.surahs[n - 1];
       if (!surah) { location.hash = '#/quran'; return { node: h('div'), title: 'القرآن الكريم' }; }
       var target = parseInt(r.b, 10) || 0;
+      var resumedFrom = 0;
+      if (!target) {
+        var bmR = store.get(LS.bookmark, null);
+        if (bmR && bmR.surah === n && bmR.ayah > 1) { target = bmR.ayah; resumedFrom = bmR.ayah; }
+      }
 
       var select = h('select', { 'aria-label': 'اختيار السورة' });
       data.surahs.forEach(function (s) {
@@ -1224,6 +1245,11 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
       var node = h('div', null,
         h('div', { class: 'reader-bar' }, select),
         h('div', { class: 'mode-bar', role: 'group', 'aria-label': 'طريقة العرض' }, btnMushaf, btnList),
+        h('div', { class: 'resume-bar', id: 'resume-bar', hidden: true },
+          h('span', { class: 'resume-txt', id: 'resume-txt' }, ''),
+          h('button', { class: 'resume-btn', type: 'button', id: 'resume-top' }, 'أعلى السورة'),
+          h('a', { class: 'resume-btn', href: '#/quran' }, 'قائمة السور')
+        ),
         h('div', { class: 'surah-head' },
           h('h1', null, 'سورة ' + surah.name),
           h('div', { class: 'meta' }, surahMeta(surah))
@@ -1387,6 +1413,19 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
         node.append(box);
 
         attach();
+
+        if (resumedFrom) {
+          var rb = node.querySelector('#resume-bar');
+          var rt = node.querySelector('#resume-txt');
+          if (rt) rt.textContent = 'عاد بك إلى الآية ' + ar(resumedFrom) + ' من ' + surah.name;
+          if (rb) rb.hidden = false;
+          var rtTop = node.querySelector('#resume-top');
+          if (rtTop) rtTop.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (rb) rb.hidden = true;
+          });
+        }
+
         onLeave(function () { if (detach) detach(); });
         onLeave(function () {
           stopAuto();

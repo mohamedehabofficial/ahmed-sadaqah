@@ -1192,9 +1192,11 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
       if (!surah) { location.hash = '#/quran'; return { node: h('div'), title: 'القرآن الكريم' }; }
       var target = parseInt(r.b, 10) || 0;
       var resumedFrom = 0;
+      var bmR = store.get(LS.bookmark, null);
       if (!target) {
-        var bmR = store.get(LS.bookmark, null);
         if (bmR && bmR.surah === n && bmR.ayah > 1) { target = bmR.ayah; resumedFrom = bmR.ayah; }
+      } else if (bmR && bmR.surah === n && bmR.ayah === target) {
+        resumedFrom = target;
       }
 
       var select = h('select', { 'aria-label': 'اختيار السورة' });

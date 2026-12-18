@@ -587,10 +587,27 @@ body.has-player main { padding-bottom: 120px; }
 .mode-bar { display: flex; gap: 6px; padding: 10px 0 2px; }
 .mode-bar .seg { flex: 1 1 0; font: inherit; font-size: .84rem; padding: 8px 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); border-radius: 10px; cursor: pointer; }
 .mode-bar .seg.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.mushaf { font-family: var(--quran); font-size: 1.45rem; line-height: 2.15; text-align: justify; padding: 0 2px 28px; overflow-wrap: normal; word-break: normal; }
+.mushaf { font-family: var(--quran); font-size: 1.45rem; line-height: 2.15; text-align: justify; padding: 0 2px 108px; overflow-wrap: normal; word-break: normal; }
 .mushaf .m-ayah { border-radius: 4px; transition: background-color .3s; }
 .mushaf .m-ayah.is-target { background: var(--accent-soft); }
 .ayah-mark { display: inline; font-family: var(--ui); font-size: .46em; color: var(--gold); border: 1px solid var(--gold); border-radius: 999px; padding: 0 .32em; margin: 0 .2em; line-height: 1.7; }
+
+/* التمرير التلقائي في وضع المصحف */
+.ascroll { position: fixed; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 45; display: flex; align-items: center; }
+.ascroll[hidden] { display: none; }
+body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
+.ascroll-bar { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.ascroll-btn { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.ascroll-btn.is-on { background: var(--gold); }
+.ascroll-btn svg { width: 22px; height: 22px; }
+.ascroll-speed-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-soft); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.ascroll-speed-btn svg { width: 18px; height: 18px; }
+.ascroll-panel { position: absolute; right: 0; bottom: calc(100% + 8px); width: 214px; padding: 10px 12px 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.ascroll-panel[hidden] { display: none; }
+.ascroll-head { display: flex; align-items: center; justify-content: space-between; font-size: .78rem; color: var(--ink-soft); margin-bottom: 2px; }
+.ascroll-val { color: var(--accent-ink); font-weight: 600; }
+.ascroll-range { width: 100%; margin: 4px 0 2px; accent-color: var(--accent); }
+.ascroll-scale { display: flex; justify-content: space-between; font-size: .68rem; color: var(--ink-soft); }
 </style>
 </head>
 <body>
@@ -942,6 +959,7 @@ body.has-player main { padding-bottom: 120px; }
   var LS = {
     bookmark: 'sj.bookmark',
     readerMode: 'sj.readerMode',
+    scrollSpeed: 'sj.scrollSpeed',
     khatma: 'sj.khatma',
     city: 'sj.city',
     coords: 'sj.coords',
@@ -1272,13 +1290,112 @@ body.has-player main { padding-bottom: 120px; }
           build();
           target = keep;
           attach();
+          if (m === 'mushaf') { box.hidden = false; }
+          else { stopAuto(); box.hidden = true; }
         }
 
         btnMushaf.addEventListener('click', function () { setMode('mushaf'); });
         btnList.addEventListener('click', function () { setMode('list'); });
 
+        /* ---- التمرير التلقائي (وضع المصحف) ---- */
+        var SPEEDS = [5, 7, 10, 13, 17, 22, 28, 35, 43, 52];
+        var speed = Math.min(10, Math.max(1, parseInt(store.get(LS.scrollSpeed, 4), 10) || 4));
+        var running = false, raf = 0, lastTs = 0, acc = 0, expectedY = 0;
+
+        var playBtn = h('button', { class: 'ascroll-btn', type: 'button', 'aria-pressed': 'false', 'aria-label': 'بدء التمرير التلقائي' });
+        var speedBtn = h('button', { class: 'ascroll-speed-btn', type: 'button', 'aria-label': 'سرعة التمرير', 'aria-expanded': 'false' }, icon('scroll'));
+        var range = h('input', { class: 'ascroll-range', type: 'range', min: '1', max: '10', step: '1', 'aria-label': 'سرعة التمرير التلقائي' });
+        var valLabel = h('span', { class: 'ascroll-val' });
+        var panel = h('div', { class: 'ascroll-panel', hidden: true },
+          h('div', { class: 'ascroll-head' }, h('span', null, 'سرعة التمرير'), valLabel),
+          range,
+          h('div', { class: 'ascroll-scale' }, h('span', null, 'بطيء'), h('span', null, 'سريع'))
+        );
+        var box = h('div', { class: 'ascroll' }, panel, h('div', { class: 'ascroll-bar' }, playBtn, speedBtn));
+
+        function paintAuto() {
+          playBtn.className = 'ascroll-btn' + (running ? ' is-on' : '');
+          playBtn.setAttribute('aria-pressed', running ? 'true' : 'false');
+          playBtn.setAttribute('aria-label', running ? 'إيقاف التمرير التلقائي' : 'بدء التمرير التلقائي');
+          playBtn.textContent = '';
+          playBtn.append(icon(running ? 'pause' : 'play'));
+          range.value = String(speed);
+          valLabel.textContent = ar(speed);
+        }
+
+        function closePanel() { panel.hidden = true; speedBtn.setAttribute('aria-expanded', 'false'); }
+
+        function tick(ts) {
+          if (!running) return;
+          var dt = lastTs ? Math.min(ts - lastTs, 120) : 16;
+          lastTs = ts;
+          acc += SPEEDS[speed - 1] * dt / 1000;
+          var whole = Math.floor(acc);
+          if (whole >= 1) {
+            acc -= whole;
+            var before = window.scrollY;
+            expectedY = before + whole;
+            window.scrollTo(0, expectedY);
+            if (window.scrollY <= before) { stopAuto(); return; }
+          }
+          raf = requestAnimationFrame(tick);
+        }
+
+        function startAuto() {
+          if (running || mode !== 'mushaf') return;
+          running = true; lastTs = 0; acc = 0; expectedY = window.scrollY;
+          closePanel();
+          paintAuto();
+          raf = requestAnimationFrame(tick);
+        }
+
+        function stopAuto() {
+          if (!running) return;
+          running = false;
+          if (raf) { cancelAnimationFrame(raf); raf = 0; }
+          paintAuto();
+        }
+
+        function onUserScroll() {
+          if (running && Math.abs(window.scrollY - expectedY) > 4) stopAuto();
+        }
+        function onGesture(e) {
+          if (running && !box.contains(e.target)) stopAuto();
+        }
+        function onHidden() { if (document.hidden) stopAuto(); }
+        function onDocTap(e) { if (!panel.hidden && !box.contains(e.target)) closePanel(); }
+
+        playBtn.addEventListener('click', function () { if (running) stopAuto(); else startAuto(); });
+        speedBtn.addEventListener('click', function () {
+          if (panel.hidden) { panel.hidden = false; speedBtn.setAttribute('aria-expanded', 'true'); }
+          else closePanel();
+        });
+        range.addEventListener('input', function () {
+          speed = Math.min(10, Math.max(1, parseInt(range.value, 10) || 4));
+          store.set(LS.scrollSpeed, speed);
+          paintAuto();
+        });
+
+        window.addEventListener('scroll', onUserScroll, { passive: true });
+        document.addEventListener('touchmove', onGesture, { passive: true });
+        document.addEventListener('wheel', onGesture, { passive: true });
+        document.addEventListener('visibilitychange', onHidden);
+        document.addEventListener('click', onDocTap);
+
+        box.hidden = mode !== 'mushaf';
+        paintAuto();
+        node.append(box);
+
         attach();
         onLeave(function () { if (detach) detach(); });
+        onLeave(function () {
+          stopAuto();
+          window.removeEventListener('scroll', onUserScroll);
+          document.removeEventListener('touchmove', onGesture);
+          document.removeEventListener('wheel', onGesture);
+          document.removeEventListener('visibilitychange', onHidden);
+          document.removeEventListener('click', onDocTap);
+        });
       }
 
       return { node: node, title: 'سورة ' + surah.name, mount: mount };

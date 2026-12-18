@@ -1126,8 +1126,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
       linkRow({ href: '#/adhkar', icon: 'beads', title: 'الأذكار', sub: 'أذكار الصباح والمساء والنوم والمنزل وبعد الصلاة' }),
       linkRow({ href: '#/duaa', icon: 'beads', title: 'الدعاء', sub: 'للميت، وللتوفيق والنجاح، ولتيسير الأمور — بنصّه ومرجعه' }),
       linkRow({ href: '#/hadith', icon: 'scroll', title: 'أحاديث صحيحة', sub: 'من الصحيحين والسنن، بنصّها وتخريجها' }),
-      linkRow({ href: '#/sheikhs', icon: 'mic', title: 'خطب ومحاضرات', sub: 'للشيخ عثمان الخميس والشيخ مصطفى العدوي — من قنواتهم الرسمية' }),
-      linkRow({ href: '#/khutbah', icon: 'head', title: 'الخطب المسموعة', sub: 'خطب الجمعة مسموعة' }),
+      linkRow({ href: '#/sheikhs', icon: 'mic', title: 'خطب ومرئيات', sub: 'للشيخ عثمان الخميس والشيخ مصطفى العدوي، وخطب مسموعة' }),
       linkRow({ href: '#/prayer', icon: 'clock', title: 'مواقيت الصلاة', sub: 'لموقعك أو لمدينتك' }),
       linkRow({ href: '#/khatma', icon: 'check', title: 'الختمة', sub: 'ختمة شخصية تُحفظ على جهازك' }),
       linkRow({ href: '#/photos', icon: 'image', title: 'صور أحمد', sub: 'صوره وما شاركه من كلام' })
@@ -1665,7 +1664,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
   };
 
   /* =========================================================
-     خطب ومحاضرات الشيخين
+     خطب ومرئيات الشيخين
      ========================================================= */
   views.sheikhs = function () {
     return needKhutab().then(function () {
@@ -1685,12 +1684,32 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
           )
         ));
       });
+      var audio = h('div');
       var node = h('div', null,
         h('p', { class: 'muted small', style: 'margin:14px 0 0' }, 'تُشغَّل المقاطع من يوتيوب مباشرة داخل الصفحة، ولا نُعيد نشر مواد الشيخين.'),
         list,
-        h('p', { class: 'muted small', style: 'margin-top:18px' }, 'المصدر: القنوات الرسمية للشيخين على يوتيوب.')
+        h('h2', { class: 'vid-topic' }, 'خطب مسموعة'),
+        h('p', { class: 'muted small' }, 'تسجيلات صوتية من archive.org، تعمل مباشرة من المصدر.'),
+        audio
       );
-      return { node: node, title: 'خطب ومحاضرات' };
+      needKhutbah().then(function () {
+        var kd = window.KHUTBAH_DATA;
+        var alist = h('ul', { class: 'row-list' });
+        kd.series.forEach(function (sr) {
+          alist.append(h('li', null,
+            h('a', { class: 'row', href: '#/khutbah/' + encodeURIComponent(sr.id) },
+              h('span', { class: 'row-num' }, icon('head')),
+              h('span', { class: 'row-main' },
+                h('span', { class: 'row-title', text: sr.title }),
+                h('span', { class: 'row-sub', text: ar(sr.count) + ' خطبة' })
+              ),
+              h('span', { class: 'row-go', 'aria-hidden': 'true' }, '\u2039')
+            )
+          ));
+        });
+        audio.append(alist);
+      }).catch(function () {});
+      return { node: node, title: 'خطب ومرئيات' };
     });
   };
 
@@ -1699,7 +1718,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
       var data = window.KHUTAB_DATA;
       var id = String(r.a || '');
       var sh = data.sheikhs.filter(function (x) { return x.id === id; })[0];
-      if (!sh) { location.hash = '#/sheikhs'; return { node: h('div'), title: 'خطب ومحاضرات' }; }
+      if (!sh) { location.hash = '#/sheikhs'; return { node: h('div'), title: 'خطب ومرئيات' }; }
       var box = h('div');
       sh.topics.forEach(function (t) {
         box.append(h('h2', { class: 'vid-topic' }, t.title));
@@ -1836,27 +1855,9 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
   }
 
   views.khutbah = function () {
-    return needKhutbah().then(function () {
-      var data = window.KHUTBAH_DATA;
-      var list = h('ul', { class: 'row-list' });
-      data.series.forEach(function (s) {
-        list.append(h('li', null,
-          h('a', { class: 'row', href: '#/khutbah/' + encodeURIComponent(s.id) },
-            h('span', { class: 'row-num' }, icon('mic')),
-            h('span', { class: 'row-main' },
-              h('span', { class: 'row-title', text: s.title }),
-              h('span', { class: 'row-sub', text: ar(s.count) + ' خطبة' })
-            ),
-            h('span', { class: 'row-go', 'aria-hidden': 'true' }, '‹')
-          )
-        ));
-      });
-      var node = h('div', null,
-        h('p', { class: 'muted small', style: 'margin:14px 0 0' }, 'تسجيلات صوتية من archive.org، تعمل مباشرة من المصدر.'),
-        list
-      );
-      return { node: node, title: 'الخطب' };
-    });
+    /* دُمجت الخطب المسموعة في صفحة «خطب ومرئيات» */
+    location.replace('#/sheikhs');
+    return { node: h('div'), title: 'خطب ومرئيات' };
   };
 
   views.khutbahSeries = function (r) {

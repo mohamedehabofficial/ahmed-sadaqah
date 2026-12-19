@@ -654,7 +654,11 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 
 /* أدوات القارئ */
 .tools { display: flex; flex-wrap: wrap; gap: 6px; }
-.more-btn { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); font-size: 1.15rem; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0 0 6px; }
+.more-btn { position: relative; flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); font-size: 1.15rem; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.more-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.mb-count { position: absolute; top: -3px; inset-inline-end: -3px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 999px; background: var(--gold); color: #fff; font-size: .62rem; line-height: 16px; text-align: center; }
+.m-ayah.is-marked, .ayah.is-marked { background: rgba(176,141,87,.13); border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(176,141,87,.35); }
+.m-ayah.is-marked .ayah-mark, .ayah.is-marked .ayah-num { background: var(--gold); color: #fff; border-color: var(--gold); }
 .more-btn:active { background: var(--surface-2); }
 .reader-bar select { flex: 1 1 auto; }
 .ctx { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 65; padding: 8px 10px 10px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.16); }
@@ -1138,16 +1142,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     else if (r.name === 'tasbih') { fn = views.tasbih; }
     else if (r.name === 'hadith') { fn = views.hadith; }
     else fn = views[r.name] || views.home;
-    if (!booted) {
-      booted = true;
-      if (r.name === 'home') {
-        var bm0 = store.get(LS.bookmark, null);
-        if (bm0 && bm0.surah && bm0.ayah) {
-          location.replace('#/quran/' + bm0.surah + '/' + bm0.ayah);
-          return;
-        }
-      }
-    }
+    if (!booted) booted = true;
     var out = fn(r);
     if (out && out.then) {
       app.textContent = '';
@@ -1181,10 +1176,14 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
 
   views.home = function () {
     var bookmark = store.get(LS.bookmark, null);
-    var quranSub = '١١٤ سورة كاملة بخط المصحف';
+    var hasPlace = !!(bookmark && bookmark.surah && bookmark.ayah);
+    var bmSurah = hasPlace && window.QURAN_DATA && window.QURAN_DATA.surahs[bookmark.surah - 1];
+    var quranSub = hasPlace
+      ? (bmSurah ? 'متابعة القراءة: سورة ' + bmSurah.name + ' — الآية ' + ar(bookmark.ayah) : 'متابعة القراءة من حيث توقّفت')
+      : '١١٤ سورة كاملة بخط المصحف';
 
     var links = h('ul', { class: 'links' },
-      linkRow({ href: '#/quran', icon: 'book', title: 'القرآن الكريم', sub: quranSub }),
+      linkRow({ href: hasPlace ? '#/quran/' + bookmark.surah + '/' + bookmark.ayah : '#/quran', icon: 'book', title: 'القرآن الكريم', sub: quranSub }),
       linkRow({ href: '#/listen', icon: 'head', title: 'استمع', sub: 'تلاوات كاملة لعشرات القرّاء' }),
       linkRow({ href: '#/adhkar', icon: 'beads', title: 'الأذكار', sub: 'أذكار الصباح والمساء والنوم والمنزل وبعد الصلاة' }),
       linkRow({ href: '#/tasbih', icon: 'beads', title: 'المسبحة', sub: 'عدّ التسبيح والأذكار، ويُحفظ عدّك على جهازك' }),
@@ -1360,7 +1359,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
             toolBtn('صورة', 'image', shareImage),
             toolBtn('تفسير', 'book', showTafsir),
             toolBtn('استماع', 'play', playAyah),
-            toolBtn('علامة', 'mark', saveMark)
+            toolBtn(isMarked(selAyah) ? 'إزالة' : 'علامة', 'mark', saveMark)
           )
         );
         bar.querySelector('.ctx-x').addEventListener('click', function (e) { e.stopPropagation(); clearSel(); });
@@ -1539,11 +1538,30 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         openSheet('فهرس السور', list);
       }
       function getMarks() { return store.get(LS.marks, []) || []; }
+      function isMarked(a) {
+        return getMarks().some(function (m) { return m.s === n && m.a === a; });
+      }
+      function paintMarks() {
+        var mine = {};
+        getMarks().forEach(function (m) { if (m.s === n) mine[m.a] = true; });
+        ayahNodes.forEach(function (el, i) {
+          if (mine[i + 1]) el.classList.add('is-marked'); else el.classList.remove('is-marked');
+        });
+        updateMarkBadge();
+      }
       function saveMark() {
-        var ms = getMarks().filter(function (m) { return !(m.s === n && m.a === selAyah); });
-        ms.unshift({ s: n, a: selAyah, at: Date.now() });
-        store.set(LS.marks, ms.slice(0, 30));
-        toast('حُفظت علامة عند الآية ' + ar(selAyah));
+        if (isMarked(selAyah)) {
+          store.set(LS.marks, getMarks().filter(function (m) { return !(m.s === n && m.a === selAyah); }));
+          toast('أُزيلت العلامة من الآية ' + ar(selAyah));
+        } else {
+          var ms = getMarks().filter(function (m) { return !(m.s === n && m.a === selAyah); });
+          ms.unshift({ s: n, a: selAyah, at: Date.now() });
+          store.set(LS.marks, ms.slice(0, 30));
+          toast('حُفظت علامة عند الآية ' + ar(selAyah));
+        }
+        paintMarks();
+        if (ctxEl) openCtx();
+        if (sheetEl && sheetEl.querySelector('.sheet-title') && /العلامات/.test(sheetEl.querySelector('.sheet-title').textContent)) openMarks();
       }
       function openMarks() {
         var ms = getMarks();
@@ -1563,7 +1581,9 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
           ));
         });
         openSheet('العلامات', h('div', null,
-          h('button', { class: 'btn', type: 'button', style: 'width:100%;margin-bottom:10px', onclick: function () { saveMark(); openMarks(); } }, 'حفظ علامة عند الآية ' + ar(selAyah)),
+          ctxEl ? h('button', { class: 'btn', type: 'button', style: 'width:100%;margin-bottom:10px', onclick: function () { saveMark(); openMarks(); } },
+            (isMarked(selAyah) ? 'إزالة علامة الآية ' : 'حفظ علامة عند الآية ') + ar(selAyah)) : null,
+          ms.length ? h('p', { class: 'muted small', style: 'margin:0 0 6px' }, 'اضغط على العلامة للانتقال إلى موضعها.') : null,
           list
         ));
       }
@@ -1582,7 +1602,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         });
         openSheet('الخلفية', row);
       }
-      function toolBtn(label, kind, fn) {
+      function svgIcon(kind) {
         var d = {
           copy: 'M9 9h9v9H9zM6 15H4V4h11v2',
           share: 'M12 16V4M8 8l4-4 4 4M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5',
@@ -1600,7 +1620,10 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         path.setAttribute('d', d);
         svg.append(path);
-        var b = h('button', { class: 'tool', type: 'button' }, svg, h('span', null, label));
+        return svg;
+      }
+      function toolBtn(label, kind, fn) {
+        var b = h('button', { class: 'tool', type: 'button' }, svgIcon(kind), h('span', null, label));
         b.addEventListener('click', fn);
         return b;
       }
@@ -1613,6 +1636,14 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
           toolBtn('العلامات', 'mark', openMarks),
           toolBtn('الخلفية', 'theme', openTheme)
         ));
+      }
+      var marksBtn = h('button', { class: 'more-btn', type: 'button', 'aria-label': 'العلامات', title: 'العلامات' }, svgIcon('mark'));
+      marksBtn.addEventListener('click', function () { openMarks(); });
+      function updateMarkBadge() {
+        var old = marksBtn.querySelector('.mb-count');
+        if (old) old.remove();
+        var c = getMarks().length;
+        if (c) marksBtn.append(h('span', { class: 'mb-count' }, ar(c)));
       }
       var moreBtn = h('button', { class: 'more-btn', type: 'button', 'aria-label': 'أدوات السورة', title: 'أدوات السورة' }, '\u22ef');
       moreBtn.addEventListener('click', openSurahTools);
@@ -1654,10 +1685,11 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
           body.append(wrap);
         }
         hookAyahs();
+        paintMarks();
       }
 
       var node = h('div', null,
-        h('div', { class: 'reader-bar' }, select, moreBtn),
+        h('div', { class: 'reader-bar' }, select, marksBtn, moreBtn),
         h('div', { class: 'mode-bar', role: 'group', 'aria-label': 'طريقة العرض' }, btnMushaf, btnList),
         h('div', { class: 'resume-bar', id: 'resume-bar', hidden: true },
           h('span', { class: 'resume-txt', id: 'resume-txt' }, ''),

@@ -1187,8 +1187,17 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       ? (bmSurah ? 'متابعة القراءة: سورة ' + bmSurah.name + ' — الآية ' + ar(bookmark.ayah) : 'متابعة القراءة من حيث توقّفت')
       : '١١٤ سورة كاملة بخط المصحف';
 
+    var quranRow = linkRow({ href: hasPlace ? '#/quran/' + bookmark.surah + '/' + bookmark.ayah : '#/quran', icon: 'book', title: 'القرآن الكريم', sub: quranSub });
+    if (hasPlace && !bmSurah) {
+      needQuran().then(function () {
+        var s2 = window.QURAN_DATA && window.QURAN_DATA.surahs[bookmark.surah - 1];
+        var sub = quranRow.querySelector('.link-sub');
+        if (s2 && sub) sub.textContent = 'متابعة القراءة: سورة ' + s2.name + ' — الآية ' + ar(bookmark.ayah);
+      }).catch(function () {});
+    }
+
     var links = h('ul', { class: 'links' },
-      linkRow({ href: hasPlace ? '#/quran/' + bookmark.surah + '/' + bookmark.ayah : '#/quran', icon: 'book', title: 'القرآن الكريم', sub: quranSub }),
+      quranRow,
       linkRow({ href: '#/listen', icon: 'head', title: 'استمع', sub: 'تلاوات كاملة لعشرات القرّاء' }),
       linkRow({ href: '#/adhkar', icon: 'beads', title: 'الأذكار', sub: 'أذكار الصباح والمساء والنوم والمنزل وبعد الصلاة' }),
       linkRow({ href: '#/tasbih', icon: 'beads', title: 'المسبحة', sub: 'عدّ التسبيح والأذكار، ويُحفظ عدّك على جهازك' }),
@@ -1368,6 +1377,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
           )
         );
         bar.querySelector('.ctx-x').addEventListener('click', function (e) { e.stopPropagation(); clearSel(); });
+        bar.addEventListener('click', function (e) { e.stopPropagation(); });
         ctxEl = bar;
         document.body.append(bar);
       }

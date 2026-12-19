@@ -652,13 +652,20 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 .resume-btn { font: inherit; font-size: .8rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--accent-ink); cursor: pointer; text-decoration: none; }
 .resume-btn:active { background: var(--surface-2); }
 
-/* شريط أدوات القارئ */
-.tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 4px; }
-.tools::-webkit-scrollbar { display: none; }
+/* أدوات القارئ */
+.tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.more-btn { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); font-size: 1.15rem; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0 0 6px; }
+.more-btn:active { background: var(--surface-2); }
+.reader-bar select { flex: 1 1 auto; }
+.ctx { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 65; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 8px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.16); }
+.ctx::-webkit-scrollbar { display: none; }
+.ctx .tool { background: var(--bg); }
+.ctx .ctx-x { width: 34px; height: 34px; justify-content: center; padding: 0; font-size: 1rem; margin-inline-start: auto; border-radius: 50%; }
 .tool { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: .74rem; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
 .tool:active { background: var(--surface-2); }
 .tool svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
-.m-ayah.is-sel, .ayah.is-sel { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
+.m-ayah.is-sel, .ayah.is-sel { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; background: var(--accent-soft); }
+.m-ayah, .ayah { -webkit-touch-callout: none; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); background: var(--accent); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: .85rem; z-index: 60; box-shadow: var(--shadow); }
 .sheet-wrap { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; background: rgba(0,0,0,.35); }
 .sheet { width: 100%; max-height: 82vh; overflow-y: auto; background: var(--surface); border-radius: 18px 18px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0,0,0,.18); }
@@ -1328,16 +1335,61 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         sheetEl = wrap;
         document.body.append(sheetEl);
       }
-      function markSel(a) {
+      function markSel(a, paint) {
         selAyah = Math.min(Math.max(1, a), surah.ayahs.length);
         ayahNodes.forEach(function (el, i) {
-          if (i + 1 === selAyah) el.classList.add('is-sel'); else el.classList.remove('is-sel');
+          if (paint && i + 1 === selAyah) el.classList.add('is-sel'); else el.classList.remove('is-sel');
         });
       }
+      /* قائمة الآية: تظهر عند الضغط المطوّل على آية */
+      var ctxEl = null;
+      function closeCtx() { if (ctxEl) { ctxEl.remove(); ctxEl = null; } }
+      function clearSel() { closeCtx(); markSel(selAyah, false); }
+      function openCtx() {
+        closeCtx();
+        var bar = h('div', { class: 'ctx', role: 'toolbar', 'aria-label': 'أدوات الآية ' + ar(selAyah) },
+          toolBtn('نسخ', 'copy', function () { copyText(ayahLine(selAyah), 'نُسخت الآية'); }),
+          toolBtn('مشاركة', 'share', function () { shareText(ayahLine(selAyah)); }),
+          toolBtn('صورة', 'image', shareImage),
+          toolBtn('تفسير', 'book', showTafsir),
+          toolBtn('استماع', 'play', playAyah),
+          toolBtn('علامة', 'mark', saveMark),
+          h('button', { class: 'tool ctx-x', type: 'button', 'aria-label': 'إغلاق' }, '\u00d7')
+        );
+        bar.querySelector('.ctx-x').addEventListener('click', function (e) { e.stopPropagation(); clearSel(); });
+        ctxEl = bar;
+        document.body.append(bar);
+      }
+      function selectAyah(a) { markSel(a, true); openCtx(); }
       function hookAyahs() {
         ayahNodes.forEach(function (el, i) {
-          el.addEventListener('click', function () { manualSel = true; markSel(i + 1); });
-          if (i + 1 === selAyah) el.classList.add('is-sel');
+          var timer = 0, fired = false, sx = 0, sy = 0;
+          function cancel() { if (timer) { clearTimeout(timer); timer = 0; } }
+          el.addEventListener('pointerdown', function (e) {
+            if (e.button) return;
+            fired = false;
+            sx = e.clientX; sy = e.clientY;
+            cancel();
+            timer = setTimeout(function () {
+              timer = 0;
+              fired = true;
+              manualSel = true;
+              try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {}
+              selectAyah(i + 1);
+            }, 420);
+          });
+          el.addEventListener('pointerup', cancel);
+          el.addEventListener('pointercancel', cancel);
+          el.addEventListener('pointerleave', cancel);
+          el.addEventListener('pointermove', function (e) {
+            if (timer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) cancel();
+          });
+          el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+          el.addEventListener('click', function (e) {
+            if (fired) { fired = false; e.preventDefault(); e.stopPropagation(); return; }
+            if (ctxEl) { e.stopPropagation(); clearSel(); }
+          });
+          if (i + 1 === selAyah && ctxEl) el.classList.add('is-sel');
         });
       }
       function ayahLine(a) {
@@ -1544,18 +1596,22 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         return b;
       }
 
-      var tools = h('div', { class: 'tools' },
-        toolBtn('نسخ الآية', 'copy', function () { copyText(ayahLine(selAyah), 'نُسخت الآية'); }),
-        toolBtn('نسخ السورة', 'copy', function () { copyText(surahText(), 'نُسخت السورة'); }),
-        toolBtn('مشاركة', 'share', function () { shareText(ayahLine(selAyah)); }),
-        toolBtn('صورة', 'image', shareImage),
-        toolBtn('تفسير', 'book', showTafsir),
-        toolBtn('استماع', 'play', playAyah),
-        toolBtn('بحث', 'search', openSearch),
-        toolBtn('الفهرس', 'list', openIndex),
-        toolBtn('العلامات', 'mark', openMarks),
-        toolBtn('الخلفية', 'theme', openTheme)
-      );
+      function openSurahTools() {
+        openSheet('أدوات السورة', h('div', { class: 'tools' },
+          toolBtn('نسخ السورة', 'copy', function () { copyText(surahText(), 'نُسخت السورة'); }),
+          toolBtn('بحث', 'search', openSearch),
+          toolBtn('الفهرس', 'list', openIndex),
+          toolBtn('العلامات', 'mark', openMarks),
+          toolBtn('الخلفية', 'theme', openTheme)
+        ));
+      }
+      var moreBtn = h('button', { class: 'more-btn', type: 'button', 'aria-label': 'أدوات السورة', title: 'أدوات السورة' }, '\u22ef');
+      moreBtn.addEventListener('click', openSurahTools);
+      document.addEventListener('click', function (e) {
+        if (!ctxEl) return;
+        if (ctxEl.contains(e.target)) return;
+        clearSel();
+      });
 
       function paintToggle() {
         btnMushaf.className = 'seg' + (mode === 'mushaf' ? ' is-on' : '');
@@ -1592,8 +1648,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       }
 
       var node = h('div', null,
-        h('div', { class: 'reader-bar' }, select),
-        tools,
+        h('div', { class: 'reader-bar' }, select, moreBtn),
         h('div', { class: 'mode-bar', role: 'group', 'aria-label': 'طريقة العرض' }, btnMushaf, btnList),
         h('div', { class: 'resume-bar', id: 'resume-bar', hidden: true },
           h('span', { class: 'resume-txt', id: 'resume-txt' }, ''),
@@ -1638,7 +1693,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
               saveTimer = setTimeout(function () {
                 store.set(LS.bookmark, { surah: n, ayah: keys[0], at: Date.now() });
                 if (note) note.textContent = 'تم حفظ موضعك عند الآية ' + ar(keys[0]);
-                if (!manualSel) markSel(keys[0]);
+                if (!ctxEl) markSel(keys[0], false);
               }, 500);
             }, { rootMargin: '-72px 0px -55% 0px', threshold: 0 });
             ayahNodes.forEach(function (el) { observer.observe(el); });
@@ -1781,6 +1836,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
           if (detach) detach();
           if (audioEl) { audioEl.pause(); audioEl = null; }
           closeSheet();
+          clearSel();
         });
         onLeave(function () {
           stopAuto();

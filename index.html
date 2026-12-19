@@ -663,7 +663,8 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 .reader-bar select { flex: 1 1 auto; }
 .khatm-card { display: block; width: 100%; text-align: start; font: inherit; margin: 16px 0 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer; }
 .khatm-card:active { background: var(--surface-2); }
-.khatm-card .k-title { font-family: var(--serif); font-size: 1rem; color: var(--accent-ink); margin: 2px 0; }
+.khatm-card .k-title { display: block; font-family: var(--serif); font-size: 1rem; color: var(--accent-ink); margin: 2px 0; }
+.khatm-card .muted { display: block; }
 .dua-item { margin: 0 0 10px; }
 .dua-src { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: .82rem; line-height: 1.8; }
 .ctx { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 65; padding: 8px 10px 10px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.16); }
@@ -1769,9 +1770,14 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         var saveTimer = null;
         var detach = null;
 
+        var resumeLock = false;
         function attach() {
           if (detach) detach();
-          if (target) store.set(LS.bookmark, { surah: n, ayah: target, at: Date.now() });
+          if (target) {
+            store.set(LS.bookmark, { surah: n, ayah: target, at: Date.now() });
+            resumeLock = true;
+            setTimeout(function () { resumeLock = false; }, 2500);
+          }
           if ('IntersectionObserver' in window) {
             var visible = {};
             observer = new IntersectionObserver(function (entries) {
@@ -1783,6 +1789,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
               if (!keys.length) return;
               if (saveTimer) clearTimeout(saveTimer);
               saveTimer = setTimeout(function () {
+                if (resumeLock) return;
                 store.set(LS.bookmark, { surah: n, ayah: keys[0], at: Date.now() });
                 if (note) note.textContent = 'تم حفظ موضعك عند الآية ' + ar(keys[0]);
                 if (!ctxEl) markSel(keys[0], false);

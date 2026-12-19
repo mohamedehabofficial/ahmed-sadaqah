@@ -1,5 +1,5 @@
 /* عامل الخدمة: يعمل الصفحة دون اتصال بعد أول زيارة. آمن لأي استضافة ثابتة. */
-var CACHE = 'ahmed-sadaqah-flat-v21';
+var CACHE = 'ahmed-sadaqah-flat-v22';
 var CORE = [
   './index.html',
   './manifest.webmanifest',
@@ -41,6 +41,44 @@ self.addEventListener('activate', function (event) {
     caches.keys().then(function (keys) {
       return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
+  );
+});
+
+
+/* الإشعارات: تذكير الورد — صامت، بلا اهتزاز، ويفتح الورد عند الضغط */
+self.addEventListener('push', function (event) {
+  var data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+  var title = data.title || 'تذكير الورد';
+  var body = data.body || 'وردك اليومي بانتظارك';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: body,
+    tag: data.tag || 'wird',
+    renotify: false,
+    silent: true,
+    requireInteraction: false,
+    dir: 'rtl',
+    lang: 'ar',
+    icon: './icon-192.png',
+    badge: './favicon-32.png',
+    data: { url: data.url || './#/wird' }
+  }));
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  var target = (event.notification.data && event.notification.data.url) || './#/wird';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if ('focus' in c) {
+          if (c.navigate && c.url.indexOf(self.registration.scope) === 0) { c.navigate(target).catch(function () {}); }
+          return c.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(target);
+    })
   );
 });
 

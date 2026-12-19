@@ -1095,6 +1095,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     theme: 'sj.theme',
     khatma: 'sj.khatma',
     wird: 'sj.wird',
+    notify: 'sj.notify',
     city: 'sj.city',
     coords: 'sj.coords',
     prayerPrefix: 'sj.prayer.'
@@ -1194,6 +1195,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     else if (r.name === 'hadith') { fn = views.hadith; }
     else if (r.name === 'wird') { fn = views.wird; }
     else if (r.name === 'mushaf') { fn = views.mushaf; backTarget = '#/wird'; }
+    else if (r.name === 'notify') { fn = views.notify; backTarget = '#/wird'; }
     else fn = views[r.name] || views.home;
     if (!booted) booted = true;
     var out = fn(r);
@@ -1247,6 +1249,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     var links = h('ul', { class: 'links' },
       quranRow,
       linkRow({ href: '#/wird', icon: 'check', title: 'الورد اليومي', sub: wirdHomeSub() }),
+      linkRow({ href: '#/notify', icon: 'clock', title: 'تذكير الورد', sub: notifyHomeSub() }),
       linkRow({ href: '#/listen', icon: 'head', title: 'استمع', sub: 'تلاوات كاملة لعشرات القرّاء' }),
       linkRow({ href: '#/adhkar', icon: 'beads', title: 'الأذكار', sub: 'أذكار الصباح والمساء والنوم والمنزل وبعد الصلاة' }),
       linkRow({ href: '#/tasbih', icon: 'beads', title: 'المسبحة', sub: 'عدّ التسبيح والأذكار، ويُحفظ عدّك على جهازك' }),
@@ -2915,6 +2918,9 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
               h('a', { class: 'btn', href: open, style: 'text-align:center;flex:1 1 auto' }, 'افتح في القارئ'),
               done ? null : h('button', { class: 'btn btn-primary', type: 'button', style: 'flex:1 1 100%', onclick: function () { markWirdDone(); } }, 'أنجزت ورد اليوم')
             ),
+            h('p', { class: 'muted small', style: 'margin:10px 0 0' },
+              h('a', { href: '#/notify' }, 'تذكير الورد وإعداداته')
+            ),
             done ? h('p', { class: 'muted small', style: 'margin:10px 0 0' },
               'الورد القادم: الصفحة ' + ar(p.from) + (p.count > 1 ? ' إلى ' + ar(p.to) : '') + ' — ',
               h('a', { href: nextOpen }, 'افتحه الآن')
@@ -2956,6 +2962,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       function markWirdDone() {
         if (!wirdMarkDone()) return;
         toast('تمّ ورد اليوم — تقبّل الله');
+        syncNotifyState();
         paint();
       }
 
@@ -3124,6 +3131,201 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     });
   };
 
+
+  /* =========================================================
+     تذكير الورد — إشعارات صامتة
+     الاشتراك يُحفظ في عامل Cloudflare وقاعدة D1 على حساب صاحب الصفحة،
+     ولا يخرج من الجهاز شيء غير الاشتراك وإعداداته.
+     ========================================================= */
+  var PUSH_URL = 'https://ahmed-wird-push.ahmedsadaqah.workers.dev';
+  var VAPID_PUBLIC = 'BC5IxBm0RIu5j6epCub0fCRD5lId_Z-BZR6tVbatJbANtNmaLEuEpHE6I45K46s7_on5hFhqz4RI1Nm8Uk32-bA';
+
+  function b64uToBytes(str) {
+    var s = String(str).replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s), out = new Uint8Array(bin.length), i;
+    for (i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function getNotify() { return store.get(LS.notify, null); }
+  function setNotify(v) { store.set(LS.notify, v); }
+  function deviceTz() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo'; } catch (e) { return 'Africa/Cairo'; }
+  }
+  function pushSupported() {
+    return !!(window.PushManager && navigator.serviceWorker && window.Notification && window.isSecureContext);
+  }
+  function notifyPost(path, body) {
+    return fetch(PUSH_URL + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.json().catch(function () { return {}; }); });
+  }
+  function notifyHomeSub() {
+    var n = getNotify();
+    if (!n || !n.enabled) return 'إشعارات صامتة بالورد والذكر، تفعّلها من هنا';
+    var h = Math.round((n.intervalMin || 120) / 60);
+    return 'مفعّل: كل ' + (h === 1 ? 'ساعة' : ar(h) + ' ساعات') + ' — يتوقف عندما تعلّم وردك';
+  }
+  function syncNotifyState(extra) {
+    var n = getNotify();
+    if (!n || !n.id || !n.token) return Promise.resolve();
+    var w = getWird();
+    var body = {
+      id: n.id, token: n.token,
+      intervalMin: n.intervalMin, quietStart: n.quietStart, quietEnd: n.quietEnd,
+      tz: deviceTz(), enabled: n.enabled ? true : false,
+      doneDate: (w && wirdDoneToday(w)) ? wirdKey(new Date()) : null
+    };
+    if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
+    return notifyPost('/state', body).catch(function () {});
+  }
+  function enableNotify() {
+    if (!pushSupported()) return Promise.reject(new Error('unsupported'));
+    var prev = getNotify() || {};
+    return Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') throw new Error('denied');
+      return navigator.serviceWorker.ready;
+    }).then(function (reg) {
+      return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(VAPID_PUBLIC) });
+    }).then(function (sub) {
+      var j = sub.toJSON();
+      var n = {
+        id: prev.id || ('s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)),
+        token: prev.token || (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)),
+        enabled: true,
+        intervalMin: prev.intervalMin || 120,
+        quietStart: prev.quietStart != null ? prev.quietStart : 23,
+        quietEnd: prev.quietEnd != null ? prev.quietEnd : 7,
+        endpoint: j.endpoint
+      };
+      setNotify(n);
+      return notifyPost('/subscribe', {
+        id: n.id, token: n.token, endpoint: j.endpoint,
+        p256dh: j.keys.p256dh, auth: j.keys.auth,
+        intervalMin: n.intervalMin, quietStart: n.quietStart, quietEnd: n.quietEnd,
+        tz: deviceTz(), lastSent: Date.now()
+      }).then(function () { return syncNotifyState(); }).then(function () { return n; });
+    });
+  }
+  function disableNotify() {
+    var n = getNotify();
+    function finish() {
+      if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function (reg) {
+          reg.pushManager.getSubscription().then(function (s) { if (s) s.unsubscribe(); }).catch(function () {});
+        }).catch(function () {});
+      }
+      setNotify(null);
+    }
+    if (!n) return Promise.resolve();
+    if (n.id && n.token) return notifyPost('/unsubscribe', { id: n.id, token: n.token }).then(finish).catch(finish);
+    finish();
+    return Promise.resolve();
+  }
+
+  views.notify = function () {
+    var node = h('div');
+
+    function paint() {
+      node.textContent = '';
+      var n = getNotify();
+      var supported = pushSupported();
+      var perm = window.Notification ? Notification.permission : 'default';
+
+      if (!supported) {
+        node.append(h('div', { class: 'card' },
+          h('h2', { style: 'font-size:1.1rem' }, 'تذكير الورد'),
+          h('p', { class: 'muted small', style: 'line-height:1.9' },
+            'هذا المتصفح لا يدعم الإشعارات من صفحة ويب. على آيفون تحتاج أولاً إلى «إضافة إلى الشاشة الرئيسية» من زر المشاركة في سفاري، ثم يُفتح الموقع من الأيقونة وتظهر هذه الإعدادات.')
+        ));
+        return;
+      }
+
+      if (!n || !n.enabled) {
+        node.append(h('div', { class: 'card' },
+          h('h2', { style: 'font-size:1.1rem' }, 'تذكير الورد'),
+          h('p', { class: 'muted small', style: 'line-height:1.9' },
+            'إشعار صامت، بلا صوت وبلا اهتزاز، يذكّرك بوردك وبدعاء قصير. يتكرر كل ما تحدده، ويتوقف تلقائياً عندما تعلّم ورد اليوم، ولا يزعجك بين ١١ مساءً و٧ صباحاً.'),
+          h('button', { class: 'btn btn-primary', type: 'button', style: 'width:100%', onclick: function () {
+            this.disabled = true;
+            var btn = this;
+            enableNotify().then(function () { paint(); toast('تم تفعيل التذكير'); })
+              .catch(function (e) {
+                btn.disabled = false;
+                if (e && e.message === 'denied') toast('لم يُسمح بالإشعارات من المتصفح');
+                else toast('تعذّر تفعيل التذكير');
+              });
+          } }, 'فعّل التذكير'),
+          perm === 'denied' ? h('p', { class: 'muted small', style: 'margin-top:10px;line-height:1.9' },
+            'الإشعارات ممنوعة لهذا الموقع من إعدادات المتصفح. أعد السماح من إعدادات الموقع ثم أعد المحاولة.') : null,
+          h('p', { class: 'muted small', style: 'margin-top:10px;line-height:1.9' },
+            'لن يظهر طلب الإذن إلا عند ضغط هذا الزر، لا عند فتح الصفحة.')
+        ));
+        return;
+      }
+
+      var hours = Math.round((n.intervalMin || 120) / 60);
+      var opts = [1, 2, 3, 4, 6];
+      var chips = h('div', { class: 'wird-opts' });
+      opts.forEach(function (hh) {
+        var b = h('button', { class: 'wird-opt' + (hh === hours ? ' is-on' : ''), type: 'button' }, hh === 1 ? 'كل ساعة' : 'كل ' + ar(hh) + ' ساعات');
+        b.addEventListener('click', function () {
+          var n2 = getNotify(); if (!n2) return;
+          n2.intervalMin = hh * 60; setNotify(n2); syncNotifyState(); paint();
+        });
+        chips.append(b);
+      });
+
+      function hourSel(val, onPick) {
+        var sel = h('select', { style: 'font:inherit;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)' });
+        for (var i = 0; i < 24; i++) {
+          var o = h('option', { value: String(i) }, hourLabel(i));
+          if (i === val) o.selected = true;
+          sel.append(o);
+        }
+        sel.addEventListener('change', function () { onPick(parseInt(sel.value, 10)); });
+        return sel;
+      }
+      function hourLabel(i) {
+        if (i === 0) return '١٢ منتصف الليل';
+        if (i < 12) return ar(i) + ' صباحاً';
+        if (i === 12) return '١٢ ظهراً';
+        return ar(i - 12) + ' مساءً';
+      }
+
+      node.append(h('div', { class: 'card' },
+        h('h2', { style: 'font-size:1.1rem' }, 'تذكير الورد'),
+        h('div', { class: 'muted small', style: 'margin:8px 0 4px' }, 'التكرار'),
+        chips,
+        h('div', { class: 'muted small', style: 'margin:14px 0 6px' }, 'ساعات الهدوء — لا إشعارات فيها'),
+        h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+          hourSel(n.quietStart != null ? n.quietStart : 23, function (v) { var n2 = getNotify(); n2.quietStart = v; setNotify(n2); syncNotifyState(); }),
+          h('span', { class: 'muted small' }, 'إلى'),
+          hourSel(n.quietEnd != null ? n.quietEnd : 7, function (v) { var n2 = getNotify(); n2.quietEnd = v; setNotify(n2); syncNotifyState(); })
+        ),
+        h('button', { class: 'btn', type: 'button', style: 'width:100%;margin-top:14px', onclick: function () {
+          var n2 = getNotify(); if (!n2) return;
+          toast('جارٍ الإرسال…');
+          notifyPost('/test', { id: n2.id, token: n2.token }).then(function (r) {
+            if (r && r.ok) toast('أُرسل الإشعار');
+            else toast('تعذّر الإرسال — أعد المحاولة');
+          }).catch(function () { toast('تعذّر الإرسال — تحقّق من الاتصال'); });
+        } }, 'أرسل إشعاراً تجريبياً'),
+        h('button', { class: 'btn btn-ghost', type: 'button', style: 'width:100%;margin-top:6px', onclick: function () {
+          disableNotify().then(function () { paint(); toast('أُوقف التذكير'); });
+        } }, 'إيقاف التذكير')
+      ));
+
+      node.append(h('p', { class: 'muted small', style: 'margin-top:14px;line-height:1.9' },
+        'الإشعار صامت: بلا صوت وبلا اهتزاز، وشكله ومدة ظهوره يحددهما نظام الجهاز. يُحفظ اشتراك جهازك على السيرفر الخاص بهذه الصفحة، ولا يُرسل شيء من بياناتك غير ذلك.'));
+    }
+
+    paint();
+    return { node: node, title: 'تذكير الورد' };
+  };
+
   views.khatma = function () {
     var node = h('div');
     var khatma = getKhatma();
@@ -3274,6 +3476,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
   }
 
   Player.onChange(function () { /* تحديث الأزرار يتم داخل المشغّل */ });
+  if (getNotify()) syncNotifyState();
   route();
 })();
 

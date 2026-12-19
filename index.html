@@ -3471,7 +3471,19 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
      ========================================================= */
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* لا شيء */ });
+      if (!('serviceWorker' in navigator)) return;
+      /* تحديث عامل الخدمة عند كل فتح، وإعادة التحميل مرة واحدة حين يتولّى الإصدار الجديد
+         حتى تصل التعديلات (ومنها مستقبِل الإشعارات) بلا انتظار إغلاق كل التبويبات */
+      var hadController = !!navigator.serviceWorker.controller;
+      var reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || reloaded) return;
+        reloaded = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        if (reg && reg.update) reg.update().catch(function () {});
+      }).catch(function () { /* لا شيء */ });
     });
   }
 

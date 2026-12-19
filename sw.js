@@ -1,5 +1,5 @@
 /* عامل الخدمة: يعمل الصفحة دون اتصال بعد أول زيارة. آمن لأي استضافة ثابتة. */
-var CACHE = 'ahmed-sadaqah-flat-v22';
+var CACHE = 'ahmed-sadaqah-flat-v23';
 var CORE = [
   './index.html',
   './manifest.webmanifest',
@@ -46,23 +46,40 @@ self.addEventListener('activate', function (event) {
 
 
 /* الإشعارات: تذكير الورد — صامت، بلا اهتزاز، ويفتح الورد عند الضغط */
+var PUSH_ACK_URL = 'https://ahmed-wird-push.ahmedsadaqah.workers.dev/ack';
+
+function pushAck(data, ok, err) {
+  if (!data || !data.id || !data.token) return Promise.resolve();
+  return fetch(PUSH_ACK_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: data.id, token: data.token, ver: CACHE, ok: ok, err: ok ? '' : String(err || '').slice(0, 120) })
+  }).catch(function () {});
+}
+
 self.addEventListener('push', function (event) {
   var data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
   var title = data.title || 'تذكير الورد';
   var body = data.body || 'وردك اليومي بانتظارك';
-  event.waitUntil(self.registration.showNotification(title, {
-    body: body,
-    tag: data.tag || 'wird',
-    renotify: false,
-    silent: true,
-    requireInteraction: false,
-    dir: 'rtl',
-    lang: 'ar',
-    icon: './icon-192.png',
-    badge: './favicon-32.png',
-    data: { url: data.url || './#/wird' }
-  }));
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: body,
+      tag: data.tag || 'wird',
+      renotify: false,
+      silent: true,
+      requireInteraction: false,
+      dir: 'rtl',
+      lang: 'ar',
+      icon: './icon-192.png',
+      badge: './favicon-32.png',
+      data: { url: data.url || './#/wird' }
+    }).then(function () {
+      return pushAck(data, true, '');
+    }).catch(function (err) {
+      return pushAck(data, false, (err && err.message) || 'showNotification failed');
+    })
+  );
 });
 
 self.addEventListener('notificationclick', function (event) {

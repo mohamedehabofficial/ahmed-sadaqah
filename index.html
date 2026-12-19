@@ -3181,6 +3181,24 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
     return notifyPost('/state', body).catch(function () {});
   }
+  function shareIdsWithSW(n) {
+    if (!n || !n.id) return;
+    try {
+      caches.open('sj-push-ids').then(function (c) {
+        return c.put('/sj-push-ids.json', new Response(JSON.stringify({ id: n.id, token: n.token }), { headers: { 'Content-Type': 'application/json' } }));
+      }).catch(function () {});
+    } catch (e) {}
+    try {
+      if (navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'push-ids', id: n.id, token: n.token });
+      }
+    } catch (e) {}
+  }
+  function notifyStatus() {
+    var n = getNotify();
+    if (!n || !n.id || !n.token) return Promise.resolve(null);
+    return notifyPost('/status', { id: n.id, token: n.token }).catch(function () { return null; });
+  }
   function enableNotify() {
     if (!pushSupported()) return Promise.reject(new Error('unsupported'));
     var prev = getNotify() || {};
@@ -3201,6 +3219,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         endpoint: j.endpoint
       };
       setNotify(n);
+      shareIdsWithSW(n);
       return notifyPost('/subscribe', {
         id: n.id, token: n.token, endpoint: j.endpoint,
         p256dh: j.keys.p256dh, auth: j.keys.auth,
@@ -3311,12 +3330,51 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
           notifyPost('/test', { id: n2.id, token: n2.token }).then(function (r) {
             if (r && r.ok) toast('أُرسل الإشعار');
             else toast('تعذّر الإرسال — أعد المحاولة');
+            setTimeout(function () { if (node.isConnected) paint(); }, 4000);
           }).catch(function () { toast('تعذّر الإرسال — تحقّق من الاتصال'); });
         } }, 'أرسل إشعاراً تجريبياً'),
+        h('button', { class: 'btn', type: 'button', style: 'width:100%;margin-top:6px', onclick: function () {
+          navigator.serviceWorker.ready.then(function (reg) {
+            return reg.showNotification('تذكير الورد', {
+              body: 'هذا إشعار من جهازك مباشرة، بلا سيرفر — إن ظهر فالظهور يعمل',
+              tag: 'wird-local',
+              silent: true,
+              dir: 'rtl',
+              lang: 'ar',
+              icon: './icon-192.png',
+              badge: './favicon-32.png',
+              data: { url: './#/wird' }
+            });
+          }).then(function () { toast('عُرض الإشعار على جهازك'); })
+            .catch(function (e) { toast('تعذّر العرض على هذا الجهاز'); });
+        } }, 'اعرض إشعاراً الآن (بدون سيرفر)'),
         h('button', { class: 'btn btn-ghost', type: 'button', style: 'width:100%;margin-top:6px', onclick: function () {
           disableNotify().then(function () { paint(); toast('أُوقف التذكير'); });
-        } }, 'إيقاف التذكير')
+        } }, 'إيقاف التذكير'),
+        h('div', { class: 'nt-status', style: 'margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:.8rem;line-height:2;color:var(--ink-soft)' },
+          h('div', { id: 'nt-status-body' }, 'جارٍ قراءة حالة التسليم…'),
+          h('button', { class: 'btn', type: 'button', style: 'width:100%;margin-top:8px', onclick: function () {
+            var box = document.getElementById('nt-status-body');
+            if (box) box.textContent = 'جارٍ القراءة…';
+            notifyStatus().then(function (st) {
+              var box2 = document.getElementById('nt-status-body');
+              if (!box2) return;
+              if (!st || !st.found) { box2.textContent = 'لا يوجد اشتراك مسجّل على السيرفر لهذا الجهاز.'; return; }
+              var lines = [];
+              lines.push('آخر رد من مزوّد الإرسال: ' + (st.lastStatus ? ar(st.lastStatus) : 'لا يوجد بعد'));
+              lines.push('إقرار الاستلام من جهازك: ' + (st.lastAck ? (st.ackNote === 'shown' ? 'وصل وعُرض ✓' : 'وصل: ' + st.ackNote) : 'لم يصل'));
+              lines.push('نسخة عامل الخدمة على جهازك: ' + (st.swVer || 'غير معروفة'));
+              lines.push('عدد الإرسالات: ' + ar(st.sends || 0));
+              box2.textContent = lines.join(' · ');
+            }).catch(function () {});
+          } }, 'حدّث حالة التسليم')
+        )
       ));
+
+      setTimeout(function () {
+        var b = node.querySelector('.nt-status button');
+        if (b) b.click();
+      }, 250);
 
       node.append(h('p', { class: 'muted small', style: 'margin-top:14px;line-height:1.9' },
         'الإشعار صامت: بلا صوت وبلا اهتزاز، وشكله ومدة ظهوره يحددهما نظام الجهاز. يُحفظ اشتراك جهازك على السيرفر الخاص بهذه الصفحة، ولا يُرسل شيء من بياناتك غير ذلك.'));

@@ -1387,7 +1387,9 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
           el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
           el.addEventListener('click', function (e) {
             if (fired) { fired = false; e.preventDefault(); e.stopPropagation(); return; }
-            if (ctxEl) { e.stopPropagation(); clearSel(); }
+            e.stopPropagation();
+            if (ctxEl && selAyah === i + 1) clearSel();
+            else selectAyah(i + 1);
           });
           if (i + 1 === selAyah && ctxEl) el.classList.add('is-sel');
         });

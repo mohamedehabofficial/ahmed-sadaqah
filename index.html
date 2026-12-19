@@ -602,6 +602,25 @@ body.has-player main { padding-bottom: 120px; }
 .vid-frame { position: relative; aspect-ratio: 16 / 9; background: #000; }
 .vid-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
+/* المسبحة */
+.tasbih-top { margin: 14px 0 10px; }
+.tasbih-top select { width: 100%; font: inherit; font-size: .95rem; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
+.tasbih-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 14px 18px; box-shadow: var(--shadow); text-align: center; }
+.tasbih-text { margin: 2px 0 6px; }
+.tasbih-meta { color: var(--ink-soft); font-size: .76rem; margin-bottom: 16px; }
+.tasbih-btn { width: 100%; max-width: 250px; aspect-ratio: 1 / 1; margin: 0 auto; border-radius: 50%; border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; transition: background-color .15s, border-color .15s; }
+.tasbih-btn:active { background: var(--surface-2); }
+.tasbih-btn.is-done { border-color: var(--gold); }
+.tasbih-count { font-family: var(--serif); font-size: 3.1rem; font-weight: 700; line-height: 1; }
+.tasbih-hint { font-size: .8rem; color: var(--ink-soft); }
+.tasbih-done { margin-top: 14px; color: var(--gold); font-size: .92rem; }
+.tasbih-done[hidden] { display: none; }
+.tasbih-row { display: flex; align-items: center; gap: 10px; margin: 16px 0 4px; }
+.tasbih-targets { display: flex; gap: 8px; }
+.chip { font: inherit; font-size: .85rem; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.chip.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tasbih-reset { width: 100%; margin-top: 12px; }
+
 /* وضع المصحف */
 .mode-bar { display: flex; gap: 6px; padding: 10px 0 2px; }
 .mode-bar .seg { flex: 1 1 0; font: inherit; font-size: .84rem; padding: 8px 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); border-radius: 10px; cursor: pointer; }
@@ -984,6 +1003,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
     bookmark: 'sj.bookmark',
     readerMode: 'sj.readerMode',
     scrollSpeed: 'sj.scrollSpeed',
+    tasbih: 'sj.tasbih',
     khatma: 'sj.khatma',
     city: 'sj.city',
     coords: 'sj.coords',
@@ -1012,6 +1032,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
   function needHadith() { return window.HADITH_DATA ? Promise.resolve() : loadScript('hadith-data.js'); }
   function needDuaa() { return window.DUAA_DATA ? Promise.resolve() : loadScript('duaa-data.js'); }
   function needKhutab() { return window.KHUTAB_DATA ? Promise.resolve() : loadScript('khutab-data.js'); }
+  function needTasbih() { return window.TASBIH_DATA ? Promise.resolve() : loadScript('tasbih-data.js'); }
 
   function loadingBox(label) {
     return h('p', { class: 'muted center', style: 'padding:40px 0' }, label || 'جارٍ التحميل…');
@@ -1073,6 +1094,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
     else if (r.name === 'adhkar') { fn = r.a ? views.adhkarChapter : views.adhkar; if (r.a) backTarget = '#/adhkar'; }
     else if (r.name === 'duaa') { fn = r.a ? views.duaaChapter : views.duaa; if (r.a) backTarget = '#/duaa'; }
     else if (r.name === 'sheikhs') { fn = r.a ? views.sheikh : views.sheikhs; if (r.a) backTarget = '#/sheikhs'; }
+    else if (r.name === 'tasbih') { fn = views.tasbih; }
     else if (r.name === 'hadith') { fn = views.hadith; }
     else fn = views[r.name] || views.home;
     if (!booted) {
@@ -1124,6 +1146,7 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
       linkRow({ href: '#/quran', icon: 'book', title: 'القرآن الكريم', sub: quranSub }),
       linkRow({ href: '#/listen', icon: 'head', title: 'استمع', sub: 'تلاوات كاملة لعشرات القرّاء' }),
       linkRow({ href: '#/adhkar', icon: 'beads', title: 'الأذكار', sub: 'أذكار الصباح والمساء والنوم والمنزل وبعد الصلاة' }),
+      linkRow({ href: '#/tasbih', icon: 'beads', title: 'المسبحة', sub: 'عدّ التسبيح والأذكار، ويُحفظ عدّك على جهازك' }),
       linkRow({ href: '#/duaa', icon: 'beads', title: 'الدعاء', sub: 'للميت، وللتوفيق والنجاح، ولتيسير الأمور — بنصّه ومرجعه' }),
       linkRow({ href: '#/hadith', icon: 'scroll', title: 'أحاديث صحيحة', sub: 'من الصحيحين والسنن، بنصّها وتخريجها' }),
       linkRow({ href: '#/sheikhs', icon: 'mic', title: 'خطب ومرئيات', sub: 'للشيخ عثمان الخميس والشيخ مصطفى العدوي، وخطب مسموعة' }),
@@ -1758,6 +1781,87 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
         box
       );
       return { node: node, title: sh.name };
+    });
+  };
+
+  /* =========================================================
+     المسبحة
+     ========================================================= */
+  views.tasbih = function () {
+    return needTasbih().then(function () {
+      var data = window.TASBIH_DATA;
+      var saved = store.get(LS.tasbih, null) || {};
+      var opt = Math.min(Math.max(0, saved.opt | 0), data.items.length - 1);
+      var count = Math.max(0, saved.count | 0);
+      var target = (saved.target === 0) ? 0 : (saved.target || 33);
+
+      var countEl = h('div', { class: 'tasbih-count' }, ar(count));
+      var btn = h('button', { class: 'tasbih-btn', type: 'button', 'aria-label': 'اضغط للتسبيح' },
+        countEl, h('span', { class: 'tasbih-hint' }, 'اضغط للتسبيح'));
+      var textEl = h('p', { class: 'dhikr-text tasbih-text' });
+      var repEl = h('span', null);
+      var doneEl = h('div', { class: 'tasbih-done', hidden: true });
+      var sel = h('select', { 'aria-label': 'اختيار الذكر' });
+      data.items.forEach(function (it, i) {
+        sel.append(h('option', { value: i, selected: i === opt ? true : null }, it.l));
+      });
+      var chips = h('div', { class: 'tasbih-targets', role: 'group', 'aria-label': 'الهدف' });
+      var chipEls = {};
+      [33, 100, 0].forEach(function (t) {
+        var b = h('button', { class: 'chip', type: 'button' }, t ? ar(t) : 'بلا حد');
+        chipEls[t] = b;
+        b.addEventListener('click', function () { target = t; paintChips(); paint(); save(); });
+        chips.append(b);
+      });
+      var resetBtn = h('button', { class: 'btn tasbih-reset', type: 'button' }, 'تصفير العدّ');
+
+      function paintChips() {
+        Object.keys(chipEls).forEach(function (k) {
+          chipEls[k].className = 'chip' + (+k === target ? ' is-on' : '');
+        });
+      }
+      function paintText() {
+        var it = data.items[opt];
+        textEl.textContent = it.t;
+        repEl.textContent = 'تُقال ' + ar(it.r) + ' مرة — ' + it.src;
+      }
+      function paint() {
+        countEl.textContent = ar(count);
+        var hit = !!target && count >= target;
+        btn.className = 'tasbih-btn' + (hit ? ' is-done' : '');
+        if (hit) { doneEl.hidden = false; doneEl.textContent = 'بلغت ' + ar(target) + ' — تقبّل الله'; }
+        else { doneEl.hidden = true; doneEl.textContent = ''; }
+      }
+      function save() { store.set(LS.tasbih, { opt: opt, count: count, target: target }); }
+      function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+      btn.addEventListener('click', function () {
+        count += 1;
+        var hit = !!target && count === target;
+        paint(); save();
+        buzz(hit ? [12, 60, 12] : 8);
+      });
+      resetBtn.addEventListener('click', function () { count = 0; paint(); save(); buzz(20); });
+      sel.addEventListener('change', function () {
+        opt = Math.min(Math.max(0, parseInt(sel.value, 10) || 0), data.items.length - 1);
+        paintText(); save();
+      });
+
+      paintChips(); paintText(); paint();
+
+      var node = h('div', null,
+        h('div', { class: 'tasbih-top' }, sel),
+        h('div', { class: 'tasbih-card' },
+          textEl,
+          h('div', { class: 'tasbih-meta' }, repEl),
+          btn,
+          doneEl
+        ),
+        h('div', { class: 'tasbih-row' }, h('span', { class: 'muted small' }, 'الهدف'), chips),
+        resetBtn,
+        h('p', { class: 'muted small', style: 'margin-top:14px' }, 'يُحفظ عدّك والذكر المختار على جهازك، فتعود إليه عند فتح الصفحة من جديد.')
+      );
+      return { node: node, title: 'المسبحة' };
     });
   };
 

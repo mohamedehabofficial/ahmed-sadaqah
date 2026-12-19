@@ -653,9 +653,9 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 .resume-btn:active { background: var(--surface-2); }
 
 /* شريط أدوات القارئ */
-.tools { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 4px; scrollbar-width: none; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 4px; }
 .tools::-webkit-scrollbar { display: none; }
-.tool { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: .78rem; padding: 8px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
+.tool { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: .74rem; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-soft); cursor: pointer; white-space: nowrap; }
 .tool:active { background: var(--surface-2); }
 .tool svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .m-ayah.is-sel, .ayah.is-sel { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
@@ -1436,7 +1436,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         searchIndex = [];
         data.surahs.forEach(function (s) {
           s.ayahs.forEach(function (t, i) {
-            var nt = t.replace(MARK, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+            var nt = t.replace(MARK, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\u0670/g, 'ا');
             searchIndex.push({ s: s.n, a: i + 1, n: s.name, t: t, q: nt });
           });
         });
@@ -1444,7 +1444,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       }
       function doSearch(q, box) {
         var idx = buildSearchIndex();
-        var nq = q.replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').trim();
+        var nq = q.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\u0670/g, 'ا').trim();
         box.textContent = '';
         if (nq.length < 2) { box.append(h('p', { class: 'muted small' }, 'اكتب كلمتين أو أكثر.')); return; }
         var hits = [];

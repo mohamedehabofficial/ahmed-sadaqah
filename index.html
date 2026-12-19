@@ -3197,7 +3197,17 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
   function notifyStatus() {
     var n = getNotify();
     if (!n || !n.id || !n.token) return Promise.resolve(null);
-    return notifyPost('/status', { id: n.id, token: n.token }).catch(function () { return null; });
+    var localTail = null;
+    var got = navigator.serviceWorker.ready
+      .then(function (reg) { return reg.pushManager.getSubscription(); })
+      .then(function (sub) { if (sub) localTail = sub.endpoint.slice(-12); })
+      .catch(function () {});
+    return got.then(function () {
+      return notifyPost('/status', { id: n.id, token: n.token }).then(function (st) {
+        if (st && st.found && localTail) st.epMatch = (st.epTail === localTail);
+        return st;
+      });
+    }).catch(function () { return null; });
   }
   function enableNotify() {
     if (!pushSupported()) return Promise.reject(new Error('unsupported'));
@@ -3361,6 +3371,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
               if (!box2) return;
               if (!st || !st.found) { box2.textContent = 'لا يوجد اشتراك مسجّل على السيرفر لهذا الجهاز.'; return; }
               var lines = [];
+              if (st.epTail) lines.push('اشتراك هذا الجهاز: ' + (st.epMatch ? 'مطابق للسيرفر ✓' : 'مختلف عن السيرفر ✗'));
               lines.push('آخر رد من مزوّد الإرسال: ' + (st.lastStatus ? ar(st.lastStatus) : 'لا يوجد بعد'));
               lines.push('إقرار الاستلام من جهازك: ' + (st.lastAck ? (st.ackNote === 'shown' ? 'وصل وعُرض ✓' : 'وصل: ' + st.ackNote) : 'لم يصل'));
               lines.push('نسخة عامل الخدمة على جهازك: ' + (st.swVer || 'غير معروفة'));

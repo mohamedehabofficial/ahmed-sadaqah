@@ -661,6 +661,11 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 .m-ayah.is-marked .ayah-mark, .ayah.is-marked .ayah-num { background: var(--gold); color: #fff; border-color: var(--gold); }
 .more-btn:active { background: var(--surface-2); }
 .reader-bar select { flex: 1 1 auto; }
+.khatm-card { display: block; width: 100%; text-align: start; font: inherit; margin: 16px 0 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer; }
+.khatm-card:active { background: var(--surface-2); }
+.khatm-card .k-title { font-family: var(--serif); font-size: 1rem; color: var(--accent-ink); margin: 2px 0; }
+.dua-item { margin: 0 0 10px; }
+.dua-src { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: .82rem; line-height: 1.8; }
 .ctx { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 65; padding: 8px 10px 10px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.16); }
 .ctx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .ctx-ayah { font-size: .76rem; color: var(--ink-soft); }
@@ -1587,6 +1592,33 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
           list
         ));
       }
+      var KHATM = {
+        athar: 'عن قتادة، قال: كان أنس بن مالك رضي الله عنه إذا ختم القرآن جمع أهله ودعا.',
+        atharRef: 'رواه ابن أبي داود بإسنادين صحيحين كما قال النووي، والدارمي (٢/٤٦٩)، وحلية الأولياء (٧/٢٦٠). نقله النووي في «التبيان في آداب حملة القرآن»، فصل في آداب الختم.',
+        intro: 'قال النووي في «التبيان»: «ويستحب الدعاء عقيب الختم استحباباً متأكداً»، ثم قال: «ويختار الداعي الدعوات الجامعة كقوله»:',
+        items: [
+          'اللهم أصلح قلوبنا، وأزل عيوبنا، وتولنا بالحسنى، وزينا بالتقوى، واجمع لنا خير الآخرة والأولى، وارزقنا طاعتك ما أبقيتنا.',
+          'اللهم يسرنا لليسرى، وجنبنا العسرى، وأعذنا من شرور أنفسنا وسيئات أعمالنا، وأعذنا من عذاب النار، وعذاب القبر، وفتنة المحيا والممات، وفتنة المسيح الدجال.',
+          'اللهم إنا نسألك الهدى والتقوى والعفاف والغنى.',
+          'اللهم إنا نستودعك أدياننا وأبداننا، وخواتيم أعمالنا، وأنفسنا وأهلينا وأحبابنا، وسائر المسلمين، وجميع ما أنعمت علينا وعليهم من أمور الآخرة والدنيا.',
+          'اللهم إنا نسألك العفو والعافية في الدين والدنيا والآخرة، واجمع بيننا وبين أحبابنا في دار كرامتك بفضلك ورحمتك.'
+        ],
+        more: 'ثم ذكر النووي دعاءً في صلاح ولاة المسلمين وأحوالهم، آثرنا اختصاره هنا، ولفظه كامل في المصدر.',
+        close: 'ويفتح دعاءه ويختمه بقوله: «الحمد لله رب العالمين، حمداً يوافي نعمه ويكافئ مزيده»، ثم الصلاة على النبي صلى الله عليه وسلم.',
+        status: 'تنبيه: هذا الدعاء اختيار النووي ولفظه في «التبيان في آداب حملة القرآن» (ص ١٦١–١٦٢)، وليس حديثاً مرفوعاً إلى النبي صلى الله عليه وسلم، ولا يثبت في ختم القرآن دعاءٌ مخصوص ثابت عنه صلى الله عليه وسلم؛ والذي ثبت هو دعاء أنس رضي الله عنه عند الختم. ومن أهل العلم من استحب الدعاء عقيب الختم ومنهم من لم يثبت عنده، والأمر في الدعاء واسع.'
+      };
+      function openKhatm() {
+        var box = h('div', null);
+        box.append(h('p', { class: 'muted small', style: 'margin:0 0 8px' }, KHATM.athar));
+        box.append(h('p', { class: 'dua-src' }, KHATM.atharRef));
+        box.append(h('p', { style: 'margin:14px 0 8px' }, KHATM.intro));
+        KHATM.items.forEach(function (t) { box.append(h('p', { class: 'dua-item' }, t)); });
+        box.append(h('p', { class: 'muted small', style: 'margin:0 0 10px' }, KHATM.more));
+        box.append(h('p', { class: 'dua-item' }, KHATM.close));
+        box.append(h('p', { class: 'dua-src' }, KHATM.status));
+        box.append(h('p', { class: 'muted small', style: 'margin:12px 0 0' }, 'المصدر: النووي، التبيان في آداب حملة القرآن، فصل في آداب الختم — المكتبة الشاملة، ص ١٥٩–١٦٢.'));
+        openSheet('دعاء ختم القرآن', box);
+      }
       function openTheme() {
         var cur = readTheme();
         var row = h('div', { class: 'theme-row' });
@@ -1631,6 +1663,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       function openSurahTools() {
         openSheet('أدوات السورة', h('div', { class: 'tools' },
           toolBtn('نسخ السورة', 'copy', function () { copyText(surahText(), 'نُسخت السورة'); }),
+          toolBtn('دعاء الختم', 'book', openKhatm),
           toolBtn('بحث', 'search', openSearch),
           toolBtn('الفهرس', 'list', openIndex),
           toolBtn('العلامات', 'mark', openMarks),
@@ -1688,6 +1721,13 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         paintMarks();
       }
 
+      var khatmBtn = h('button', { class: 'khatm-card', type: 'button' },
+        h('span', { class: 'muted small' }, 'عند إتمام الختمة'),
+        h('span', { class: 'k-title' }, 'دعاء ختم القرآن'),
+        h('span', { class: 'muted small' }, 'بنصّه ومرجعه — من «التبيان» للنووي')
+      );
+      khatmBtn.addEventListener('click', openKhatm);
+
       var node = h('div', null,
         h('div', { class: 'reader-bar' }, select, marksBtn, moreBtn),
         h('div', { class: 'mode-bar', role: 'group', 'aria-label': 'طريقة العرض' }, btnMushaf, btnList),
@@ -1703,6 +1743,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         n === 9 ? null : h('div', { class: 'basmala' }, data.basmala),
         body,
         h('p', { class: 'bookmark-note', id: 'bm-note' }, ''),
+        khatmBtn,
         h('div', { class: 'reader-nav' },
           n > 1 ? h('a', { class: 'btn', href: '#/quran/' + (n - 1) }, 'السورة السابقة') : null,
           n < 114 ? h('a', { class: 'btn', href: '#/quran/' + (n + 1) }, 'السورة التالية') : null

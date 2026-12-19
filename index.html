@@ -661,6 +661,15 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 .m-ayah.is-marked .ayah-mark, .ayah.is-marked .ayah-num { background: var(--gold); color: #fff; border-color: var(--gold); }
 .more-btn:active { background: var(--surface-2); }
 .reader-bar select { flex: 1 1 auto; }
+.wird-opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.wird-opt { flex: 0 0 auto; min-width: 58px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 1rem; cursor: pointer; }
+.wird-opt.is-on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.wird-pages { font-family: var(--serif); font-size: 1.5rem; color: var(--accent-ink); margin: 4px 0; }
+.wird-range { font-size: .9rem; color: var(--ink-soft); line-height: 1.9; }
+.wird-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.wird-stat { flex: 1 1 30%; min-width: 96px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.wird-stat b { display: block; font-size: 1.15rem; color: var(--accent-ink); }
+.wird-stat span { font-size: .76rem; color: var(--ink-soft); }
 .khatm-card { display: block; width: 100%; text-align: start; font: inherit; margin: 16px 0 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer; }
 .khatm-card:active { background: var(--surface-2); }
 .khatm-card .k-title { display: block; font-family: var(--serif); font-size: 1rem; color: var(--accent-ink); margin: 2px 0; }
@@ -1050,6 +1059,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     marks: 'sj.marks',
     theme: 'sj.theme',
     khatma: 'sj.khatma',
+    wird: 'sj.wird',
     city: 'sj.city',
     coords: 'sj.coords',
     prayerPrefix: 'sj.prayer.'
@@ -1147,6 +1157,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     else if (r.name === 'sheikhs') { fn = r.a ? views.sheikh : views.sheikhs; if (r.a) backTarget = '#/sheikhs'; }
     else if (r.name === 'tasbih') { fn = views.tasbih; }
     else if (r.name === 'hadith') { fn = views.hadith; }
+    else if (r.name === 'wird') { fn = views.wird; }
     else fn = views[r.name] || views.home;
     if (!booted) booted = true;
     var out = fn(r);
@@ -1199,6 +1210,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
 
     var links = h('ul', { class: 'links' },
       quranRow,
+      linkRow({ href: '#/wird', icon: 'check', title: 'الورد اليومي', sub: wirdHomeSub() }),
       linkRow({ href: '#/listen', icon: 'head', title: 'استمع', sub: 'تلاوات كاملة لعشرات القرّاء' }),
       linkRow({ href: '#/adhkar', icon: 'beads', title: 'الأذكار', sub: 'أذكار الصباح والمساء والنوم والمنزل وبعد الصلاة' }),
       linkRow({ href: '#/tasbih', icon: 'beads', title: 'المسبحة', sub: 'عدّ التسبيح والأذكار، ويُحفظ عدّك على جهازك' }),
@@ -2710,6 +2722,205 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     'الحادي والعشرون', 'الثاني والعشرون', 'الثالث والعشرون', 'الرابع والعشرون', 'الخامس والعشرون', 'السادس والعشرون', 'السابع والعشرون', 'الثامن والعشرون', 'التاسع والعشرون', 'الثلاثون'];
 
   function getKhatma() { return store.get(LS.khatma, null); }
+
+
+  /* =========================================================
+     الورد اليومي
+     ========================================================= */
+  /* صفحات المصحف المدني: بداية كل صفحة [سورة، آية]، ونهاية السلسلة علامة ختام [115، 1].
+     المصدر: بيانات تَنزيل (Tanzil.net) — رخصة المشاع الإبداعي، مع النسبة. */
+  var QP = '1:1,2:1,2:6,2:17,2:25,2:30,2:38,2:49,2:58,2:62,2:70,2:77,2:84,2:89,2:94,2:102,2:106,2:113,2:120,2:127,2:135,2:142,2:146,2:154,2:164,2:170,2:177,2:182,2:187,2:191,2:197,2:203,2:211,2:216,2:220,2:225,2:231,2:234,2:238,2:246,2:249,2:253,2:257,2:260,2:265,2:270,2:275,2:282,2:283,3:1,3:10,3:16,3:23,3:30,3:38,3:46,3:53,3:62,3:71,3:78,3:84,3:92,3:101,3:109,3:116,3:122,3:133,3:141,3:149,3:154,3:158,3:166,3:174,3:181,3:187,3:195,4:1,4:7,4:12,4:15,4:20,4:24,4:27,4:34,4:38,4:45,4:52,4:60,4:66,4:75,4:80,4:87,4:92,4:95,4:102,4:106,4:114,4:122,4:128,4:135,4:141,4:148,4:155,4:163,4:171,4:176,5:3,5:6,5:10,5:14,5:18,5:24,5:32,5:37,5:42,5:46,5:51,5:58,5:65,5:71,5:77,5:83,5:90,5:96,5:104,5:109,5:114,6:1,6:9,6:19,6:28,6:36,6:45,6:53,6:60,6:69,6:74,6:82,6:91,6:95,6:102,6:111,6:119,6:125,6:132,6:138,6:143,6:147,6:152,6:158,7:1,7:12,7:23,7:31,7:38,7:44,7:52,7:58,7:68,7:74,7:82,7:88,7:96,7:105,7:121,7:131,7:138,7:144,7:150,7:156,7:160,7:164,7:171,7:179,7:188,7:196,8:1,8:9,8:17,8:26,8:34,8:41,8:46,8:53,8:62,8:70,9:1,9:7,9:14,9:21,9:27,9:32,9:37,9:41,9:48,9:55,9:62,9:69,9:73,9:80,9:87,9:94,9:100,9:107,9:112,9:118,9:123,10:1,10:7,10:15,10:21,10:26,10:34,10:43,10:54,10:62,10:71,10:79,10:89,10:98,10:107,11:6,11:13,11:20,11:29,11:38,11:46,11:54,11:63,11:72,11:82,11:89,11:98,11:109,11:118,12:5,12:15,12:23,12:31,12:38,12:44,12:53,12:64,12:70,12:79,12:87,12:96,12:104,13:1,13:6,13:14,13:19,13:29,13:35,13:43,14:6,14:11,14:19,14:25,14:34,14:43,15:1,15:16,15:32,15:52,15:71,15:91,16:7,16:15,16:27,16:35,16:43,16:55,16:65,16:73,16:80,16:88,16:94,16:103,16:111,16:119,17:1,17:8,17:18,17:28,17:39,17:50,17:59,17:67,17:76,17:87,17:97,17:105,18:5,18:16,18:21,18:28,18:35,18:46,18:54,18:62,18:75,18:84,18:98,19:1,19:12,19:26,19:39,19:52,19:65,19:77,19:96,20:13,20:38,20:52,20:65,20:77,20:88,20:99,20:114,20:126,21:1,21:11,21:25,21:36,21:45,21:58,21:73,21:82,21:91,21:102,22:1,22:6,22:16,22:24,22:31,22:39,22:47,22:56,22:65,22:73,23:1,23:18,23:28,23:43,23:60,23:75,23:90,23:105,24:1,24:11,24:21,24:28,24:32,24:37,24:44,24:54,24:59,24:62,25:3,25:12,25:21,25:33,25:44,25:56,25:68,26:1,26:20,26:40,26:61,26:84,26:112,26:137,26:160,26:184,26:207,27:1,27:14,27:23,27:36,27:45,27:56,27:64,27:77,27:89,28:6,28:14,28:22,28:29,28:36,28:44,28:51,28:60,28:71,28:78,28:85,29:7,29:15,29:24,29:31,29:39,29:46,29:53,29:64,30:6,30:16,30:25,30:33,30:42,30:51,31:1,31:12,31:20,31:29,32:1,32:12,32:21,33:1,33:7,33:16,33:23,33:31,33:36,33:44,33:51,33:55,33:63,34:1,34:8,34:15,34:23,34:32,34:40,34:49,35:4,35:12,35:19,35:31,35:39,35:45,36:13,36:28,36:41,36:55,36:71,37:1,37:25,37:52,37:77,37:103,37:127,37:154,38:1,38:17,38:27,38:43,38:62,38:84,39:6,39:11,39:22,39:32,39:41,39:48,39:57,39:68,39:75,40:8,40:17,40:26,40:34,40:41,40:50,40:59,40:67,40:78,41:1,41:12,41:21,41:30,41:39,41:47,42:1,42:11,42:16,42:23,42:32,42:45,42:52,43:11,43:23,43:34,43:48,43:61,43:74,44:1,44:19,44:40,45:1,45:14,45:23,45:33,46:6,46:15,46:21,46:29,47:1,47:12,47:20,47:30,48:1,48:10,48:16,48:24,48:29,49:5,49:12,50:1,50:16,50:36,51:7,51:31,51:52,52:15,52:32,53:1,53:27,53:45,54:7,54:28,54:50,55:17,55:41,55:68,56:17,56:51,56:77,57:4,57:12,57:19,57:25,58:1,58:7,58:12,58:22,59:4,59:10,59:17,60:1,60:6,60:12,61:6,62:1,62:9,63:5,64:1,64:10,65:1,65:6,66:1,66:8,67:1,67:13,67:27,68:16,68:43,69:9,69:35,70:11,70:40,71:11,72:1,72:14,73:1,73:20,74:18,74:48,75:20,76:6,76:26,77:20,78:1,78:31,79:16,80:1,81:1,82:1,83:7,83:35,85:1,86:1,87:16,89:1,89:24,91:1,92:15,95:1,97:1,98:8,100:10,103:1,106:1,109:1,112:1,115:1'.split(',').map(function (t) {
+    var a = t.split(':');
+    return [parseInt(a[0], 10), parseInt(a[1], 10)];
+  });
+  var WIRD_PAGES = 604;
+
+  function wirdKey(d) {
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+  }
+  function wirdParse(k) {
+    var p = k.split('-');
+    return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+  }
+  function getWird() { return store.get(LS.wird, null); }
+  function setWird(w) { store.set(LS.wird, w); }
+  function pageStart(p) { return QP[Math.min(Math.max(1, p), QP.length) - 1]; }
+  function ayahBefore(s, a) {
+    if (a > 1) return [s, a - 1];
+    var prev = window.QURAN_DATA && window.QURAN_DATA.surahs[s - 2];
+    return [s - 1, prev ? prev.ayahs.length : 1];
+  }
+  function pageEnd(p) { var nxt = QP[Math.min(p, QP.length - 1)]; return ayahBefore(nxt[0], nxt[1]); }
+  function surahName(n) {
+    var d = window.QURAN_DATA;
+    return d && d.surahs[n - 1] ? d.surahs[n - 1].name : ('سورة ' + ar(n));
+  }
+  function rangeText(from, to) {
+    var st = pageStart(from), en = pageEnd(to);
+    if (st[0] === en[0]) return 'سورة ' + surahName(st[0]) + ' — من الآية ' + ar(st[1]) + ' إلى الآية ' + ar(en[1]);
+    return 'من سورة ' + surahName(st[0]) + ' الآية ' + ar(st[1]) + ' إلى سورة ' + surahName(en[0]) + ' الآية ' + ar(en[1]);
+  }
+  function perDayOn(w, key) {
+    var v = w.perDay;
+    (w.ledger || []).forEach(function (e) { if (e.from <= key) v = e.perDay; });
+    return v;
+  }
+  function owedThrough(w, endKey) {
+    var total = 0, d = wirdParse(w.since), guard = 0;
+    while (wirdKey(d) <= endKey && guard++ < 4000) { total += perDayOn(w, wirdKey(d)); d.setDate(d.getDate() + 1); }
+    return total;
+  }
+  function wirdPortion(w) {
+    var from = w.nextPage, to = Math.min(WIRD_PAGES, from + w.perDay - 1);
+    return { from: from, to: to, count: Math.max(0, to - from + 1), finished: from > WIRD_PAGES };
+  }
+  function wirdBehind(w) {
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    return Math.max(0, owedThrough(w, wirdKey(y)) - w.donePages);
+  }
+  function wirdStreak(w) {
+    var set = {};
+    (w.doneDates || []).forEach(function (k) { set[k] = 1; });
+    var d = new Date(), n = 0;
+    if (!set[wirdKey(d)]) d.setDate(d.getDate() - 1);
+    while (set[wirdKey(d)] && n < 4000) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  function wirdDoneToday(w) {
+    return (w.doneDates || []).indexOf(wirdKey(new Date())) !== -1;
+  }
+  function wirdHomeSub() {
+    var w = getWird();
+    if (!w) return 'حدّد عدد صفحاتك اليومية، وتابع وردك يوماً بيوم';
+    var p = wirdPortion(w);
+    if (p.finished) return 'أتممت المصحف — تقبّل الله';
+    var out;
+    if (wirdDoneToday(w)) out = 'أُنجز ورد اليوم — والقادم من الصفحة ' + ar(Math.min(WIRD_PAGES, p.to + 1));
+    else out = 'اليوم: الصفحة ' + ar(p.from) + (p.count > 1 ? ' إلى ' + ar(p.to) : '') + ' بانتظارك';
+    var behind = wirdBehind(w);
+    if (behind) out += ' · متأخر ' + ar(behind) + ' صفحة';
+    return out;
+  }
+  function startWird(perDay) {
+    var today = wirdKey(new Date());
+    setWird({ perDay: perDay, since: today, ledger: [{ from: today, perDay: perDay }], nextPage: 1, donePages: 0, doneDates: [] });
+  }
+
+  views.wird = function () {
+    return needQuran().then(function () {
+      var node = h('div');
+
+      function picker(current, onPick) {
+        var box = h('div', { class: 'wird-opts' });
+        [1, 2, 3, 5, 10].forEach(function (n) {
+          var b = h('button', { class: 'wird-opt' + (n === current ? ' is-on' : ''), type: 'button' }, ar(n));
+          b.addEventListener('click', function () { onPick(n); });
+          box.append(b);
+        });
+        var inp = h('input', { type: 'number', min: '1', max: String(WIRD_PAGES), inputmode: 'numeric', placeholder: 'عدد آخر', style: 'width:110px;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)' });
+        var go = h('button', { class: 'btn', type: 'button', style: 'flex:0 0 auto' }, 'اختيار');
+        go.addEventListener('click', function () {
+          var n = parseInt(inp.value, 10);
+          if (!n || n < 1) { toast('أدخل عدداً صحيحاً'); return; }
+          onPick(Math.min(WIRD_PAGES, n));
+        });
+        box.append(inp, go);
+        return box;
+      }
+
+      function paint() {
+        node.textContent = '';
+        var w = getWird();
+        if (!w) {
+          node.append(h('div', { class: 'card' },
+            h('h2', { style: 'font-size:1.15rem' }, 'وردك اليومي'),
+            h('p', { class: 'muted small' }, 'كم صفحة تريد أن تقرأ كل يوم؟ سنجهّز لك كل يوم الصفحات التالية، وتبقى بانتظارك حتى تعلّمها.'),
+            picker(3, function (n) { startWird(n); paint(); }),
+            h('p', { class: 'muted small' }, 'الصفحات على ترقيم المصحف المدني (٦٠٤ صفحات).')
+          ));
+          return;
+        }
+        var p = wirdPortion(w), behind = wirdBehind(w), streak = wirdStreak(w), doneToday = wirdDoneToday(w);
+
+        if (p.finished) {
+          node.append(h('div', { class: 'card' },
+            h('h2', { style: 'font-size:1.15rem' }, 'أتممت المصحف'),
+            h('p', { class: 'muted small' }, 'بلغت آخر صفحة. تقبّل الله.'),
+            h('button', { class: 'btn btn-primary', type: 'button', onclick: function () {
+              var w2 = getWird(); w2.nextPage = 1; setWird(w2); paint();
+            } }, 'ابدأ ختمة جديدة من الفاتحة')
+          ));
+        } else {
+          var done = doneToday && w.lastDone ? w.lastDone : null;
+          var shown = done || p;
+          var open = '#/quran/' + pageStart(shown.from)[0] + '/' + pageStart(shown.from)[1];
+          var nextOpen = '#/quran/' + pageStart(p.from)[0] + '/' + pageStart(p.from)[1];
+          node.append(h('div', { class: 'card' },
+            h('div', { class: 'muted small' }, done ? 'ورد اليوم — أُنجز ✓' : 'ورد اليوم'),
+            h('div', { class: 'wird-pages' }, shown.count === 1 ? 'صفحة واحدة' : ar(shown.count) + ' صفحات — الصفحة ' + ar(shown.from) + (shown.count > 1 ? ' إلى ' + ar(shown.to) : '')),
+            h('div', { class: 'wird-range' }, rangeText(shown.from, shown.to)),
+            h('div', { style: 'display:flex;gap:8px;margin-top:12px' },
+              h('a', { class: 'btn', href: open, style: 'text-align:center' }, 'افتح في القارئ'),
+              done ? null : h('button', { class: 'btn btn-primary', type: 'button', onclick: function () { markWirdDone(); } }, 'أنجزت ورد اليوم')
+            ),
+            done ? h('p', { class: 'muted small', style: 'margin:10px 0 0' },
+              'الورد القادم: الصفحة ' + ar(p.from) + (p.count > 1 ? ' إلى ' + ar(p.to) : '') + ' — ',
+              h('a', { href: nextOpen }, 'افتحه الآن')
+            ) : null
+          ));
+        }
+
+        node.append(h('div', { class: 'card' },
+          h('div', { class: 'muted small', style: 'margin-bottom:6px' }, 'حسابك'),
+          h('div', { class: 'wird-stats' },
+            h('div', { class: 'wird-stat' }, h('b', null, ar(w.donePages)), h('span', null, 'صفحة أُنجزت')),
+            h('div', { class: 'wird-stat' }, h('b', null, behind ? ar(behind) : '٠'), h('span', null, behind ? 'صفحة متأخرة' : 'لا تأخير')),
+            h('div', { class: 'wird-stat' }, h('b', null, ar(streak)), h('span', null, 'يوم متتابع'))
+          ),
+          behind ? h('p', { class: 'muted small', style: 'margin:10px 0 0' }, 'لديك ' + ar(behind) + ' صفحة من أيام سابقة ما زالت في أول القائمة، فلا تُتجاوز.') : null
+        ));
+
+        node.append(h('div', { class: 'card' },
+          h('div', { class: 'muted small', style: 'margin-bottom:4px' }, 'عدد الصفحات اليومية: ' + ar(w.perDay)),
+          picker(w.perDay, function (n) {
+            var w2 = getWird();
+            w2.perDay = n;
+            w2.ledger = (w2.ledger || []).filter(function (e) { return e.from !== wirdKey(new Date()); });
+            w2.ledger.push({ from: wirdKey(new Date()), perDay: n });
+            setWird(w2);
+            paint();
+          }),
+          h('button', { class: 'btn btn-ghost', type: 'button', style: 'width:100%;margin-top:6px', onclick: function () {
+            if (!window.confirm('أتعيد ضبط الورد من البداية؟ سيُحذف تقدّمك المحفوظ.')) return;
+            store.del(LS.wird);
+            paint();
+          } }, 'إعادة ضبط الورد')
+        ));
+
+        node.append(h('p', { class: 'muted small', style: 'margin-top:14px;line-height:1.9' },
+          'الصفحات على ترقيم المصحف المدني (٦٠٤ صفحات)، مأخوذة من بيانات تَنزيل (Tanzil.net). يُحفظ تقدّمك على جهازك فقط.'));
+      }
+
+      function markWirdDone() {
+        var w = getWird(); if (!w) return;
+        var p = wirdPortion(w); if (p.finished) return;
+        w.nextPage = p.to + 1;
+        w.lastDone = { from: p.from, to: p.to, count: p.count };
+        w.donePages = (w.donePages || 0) + p.count;
+        w.doneDates = (w.doneDates || []);
+        var t = wirdKey(new Date());
+        if (w.doneDates.indexOf(t) === -1) w.doneDates.push(t);
+        w.doneDates = w.doneDates.slice(-400);
+        setWird(w);
+        toast('تمّ ورد اليوم — تقبّل الله');
+        paint();
+      }
+
+      paint();
+      return { node: node, title: 'الورد اليومي' };
+    });
+  };
 
   views.khatma = function () {
     var node = h('div');

@@ -670,6 +670,32 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 .wird-stat { flex: 1 1 30%; min-width: 96px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
 .wird-stat b { display: block; font-size: 1.15rem; color: var(--accent-ink); }
 .wird-stat span { font-size: .76rem; color: var(--ink-soft); }
+
+/* المصحف صفحة صفحة — يُفتح من الورد */
+.mz-wrap { padding-bottom: 96px; }
+.mz-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: .82rem; }
+.mz-strip-txt { flex: 1 1 auto; }
+.mz-link { font: inherit; font-size: .8rem; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--accent-ink); text-decoration: none; cursor: pointer; white-space: nowrap; }
+.mz-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin: 0 2px 6px; font-size: .74rem; color: var(--ink-soft); }
+.mz-page { position: relative; margin: 0 -4px; padding: 10px 10px 8px; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; justify-content: flex-start; }
+.mz-page::before { content: ''; position: absolute; inset: 5px; border: 1px solid var(--line); border-radius: 8px; pointer-events: none; opacity: .8; }
+.mz-body { position: relative; width: 100%; min-width: 0; font-family: var(--quran); color: var(--ink); }
+.mz-line { min-width: 0; white-space: nowrap; overflow: hidden; text-align: justify; text-align-last: justify; line-height: 1.95; }
+.mz-body.is-measure .mz-line { text-align: right; text-align-last: right; }
+.mz-line.mz-center { text-align: center; text-align-last: center; }
+.mz-head { margin: 3px 0; padding: 5px 0; line-height: 1.7; text-align: center; font-family: var(--serif); font-size: 1.02em; color: var(--accent-ink); background: var(--accent-soft); border-radius: 6px; }
+.mz-bas { color: var(--accent-ink); line-height: 2.2; }
+.mz-num { display: inline-block; font-family: var(--ui); font-size: .46em; line-height: 1.5; color: var(--gold); border: 1px solid var(--gold); border-radius: 999px; padding: 0 .3em; margin: 0 .14em; vertical-align: middle; }
+.mz-foot { display: flex; justify-content: center; margin-top: 6px; }
+.mz-pn { font-family: var(--serif); font-size: .82rem; color: var(--accent-ink); border: 1px solid var(--line); border-radius: 999px; padding: 1px 14px; background: var(--bg); }
+.mz-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 42; display: flex; align-items: center; gap: 8px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 18px rgba(34,48,42,.07); }
+.mz-btn { flex: 1 1 0; font: inherit; font-size: .86rem; padding: 10px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.mz-btn[disabled] { opacity: .45; cursor: default; }
+.mz-pg { flex: 0 0 auto; font: inherit; font-size: .84rem; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--accent-soft); color: var(--accent-ink); cursor: pointer; font-variant-numeric: tabular-nums; }
+.mz-jump { position: fixed; left: 10px; right: 10px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 43; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,.16); }
+.mz-jump[hidden] { display: none; }
+.mz-jump-row { display: flex; gap: 8px; align-items: center; }
+.mz-inp { flex: 1 1 auto; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 .khatm-card { display: block; width: 100%; text-align: start; font: inherit; margin: 16px 0 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer; }
 .khatm-card:active { background: var(--surface-2); }
 .khatm-card .k-title { display: block; font-family: var(--serif); font-size: 1rem; color: var(--accent-ink); margin: 2px 0; }
@@ -1167,6 +1193,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     else if (r.name === 'tasbih') { fn = views.tasbih; }
     else if (r.name === 'hadith') { fn = views.hadith; }
     else if (r.name === 'wird') { fn = views.wird; }
+    else if (r.name === 'mushaf') { fn = views.mushaf; backTarget = '#/wird'; }
     else fn = views[r.name] || views.home;
     if (!booted) booted = true;
     var out = fn(r);
@@ -2815,6 +2842,20 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     var today = wirdKey(new Date());
     setWird({ perDay: perDay, since: today, ledger: [{ from: today, perDay: perDay }], nextPage: 1, donePages: 0, doneDates: [] });
   }
+  /* إنجاز ورد اليوم — مشتركة بين قسم الورد وعرض المصحف */
+  function wirdMarkDone() {
+    var w = getWird(); if (!w) return false;
+    var p = wirdPortion(w); if (p.finished) return false;
+    w.nextPage = p.to + 1;
+    w.lastDone = { from: p.from, to: p.to, count: p.count };
+    w.donePages = (w.donePages || 0) + p.count;
+    w.doneDates = (w.doneDates || []);
+    var t = wirdKey(new Date());
+    if (w.doneDates.indexOf(t) === -1) w.doneDates.push(t);
+    w.doneDates = w.doneDates.slice(-400);
+    setWird(w);
+    return true;
+  }
 
   views.wird = function () {
     return needQuran().then(function () {
@@ -2869,9 +2910,10 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
             h('div', { class: 'muted small' }, done ? 'ورد اليوم — أُنجز ✓' : 'ورد اليوم'),
             h('div', { class: 'wird-pages' }, shown.count === 1 ? 'صفحة واحدة' : ar(shown.count) + ' صفحات — الصفحة ' + ar(shown.from) + (shown.count > 1 ? ' إلى ' + ar(shown.to) : '')),
             h('div', { class: 'wird-range' }, rangeText(shown.from, shown.to)),
-            h('div', { style: 'display:flex;gap:8px;margin-top:12px' },
-              h('a', { class: 'btn', href: open, style: 'text-align:center' }, 'افتح في القارئ'),
-              done ? null : h('button', { class: 'btn btn-primary', type: 'button', onclick: function () { markWirdDone(); } }, 'أنجزت ورد اليوم')
+            h('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px' },
+              h('a', { class: 'btn', href: '#/mushaf/' + shown.from, style: 'text-align:center;flex:1 1 auto' }, 'اقرأ صفحة صفحة'),
+              h('a', { class: 'btn', href: open, style: 'text-align:center;flex:1 1 auto' }, 'افتح في القارئ'),
+              done ? null : h('button', { class: 'btn btn-primary', type: 'button', style: 'flex:1 1 100%', onclick: function () { markWirdDone(); } }, 'أنجزت ورد اليوم')
             ),
             done ? h('p', { class: 'muted small', style: 'margin:10px 0 0' },
               'الورد القادم: الصفحة ' + ar(p.from) + (p.count > 1 ? ' إلى ' + ar(p.to) : '') + ' — ',
@@ -2908,26 +2950,177 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         ));
 
         node.append(h('p', { class: 'muted small', style: 'margin-top:14px;line-height:1.9' },
-          'الصفحات على ترقيم المصحف المدني (٦٠٤ صفحات)، مأخوذة من بيانات تَنزيل (Tanzil.net). يُحفظ تقدّمك على جهازك فقط.'));
+          'الصفحات على ترقيم المصحف المدني (٦٠٤ صفحات)، مأخوذة من بيانات تَنزيل (Tanzil.net)، وتوزيع السطور على الصفحات كما في مصحف المدينة من بيانات quran.com. يُحفظ تقدّمك على جهازك فقط.'));
       }
 
       function markWirdDone() {
-        var w = getWird(); if (!w) return;
-        var p = wirdPortion(w); if (p.finished) return;
-        w.nextPage = p.to + 1;
-        w.lastDone = { from: p.from, to: p.to, count: p.count };
-        w.donePages = (w.donePages || 0) + p.count;
-        w.doneDates = (w.doneDates || []);
-        var t = wirdKey(new Date());
-        if (w.doneDates.indexOf(t) === -1) w.doneDates.push(t);
-        w.doneDates = w.doneDates.slice(-400);
-        setWird(w);
+        if (!wirdMarkDone()) return;
         toast('تمّ ورد اليوم — تقبّل الله');
         paint();
       }
 
       paint();
       return { node: node, title: 'الورد اليومي' };
+    });
+  };
+
+  /* =========================================================
+     المصحف صفحة صفحة — يُفتح من الورد
+     حدود الصفحات وخريطة السطور مأخوذة من صفحات المصحف المدني
+     (بيانات quran.com كما جمعها مستودع zonetecde/mushaf-layout)،
+     وهي مطابقة لخريطة صفحات تَنزيل: ٦٠٤ صفحات، ٦٢٣٦ آية بلا نقص ولا تكرار.
+     ========================================================= */
+  var MUSHAF_N = 604;
+  function needMushaf() { return window.MUSHAF_PAGES ? Promise.resolve() : loadScript('mushaf-data.js'); }
+
+  views.mushaf = function (r) {
+    var page = parseInt(r.a, 10) || 1;
+    page = Math.min(MUSHAF_N, Math.max(1, page));
+    return Promise.all([needQuran(), needMushaf()]).then(function () {
+      var node = h('div', { class: 'mz-wrap' });
+      var body = h('div', { class: 'mz-body is-measure' });
+      var foot = h('div', { class: 'mz-foot' }, h('span', { class: 'mz-pn' }, 'صفحة ' + ar(page)));
+      var pageEl = h('div', { class: 'mz-page' }, body, foot);
+
+      String(window.MUSHAF_PAGES[page - 1] || '').split('\n').forEach(function (ln) {
+        if (!ln) return;
+        if (ln.charAt(0) === '#') {
+          body.append(h('div', { class: 'mz-head' }, 'سورة ' + surahName(parseInt(ln.slice(1), 10))));
+          return;
+        }
+        if (ln.charAt(0) === '*') {
+          body.append(h('div', { class: 'mz-line mz-center mz-bas' }, window.QURAN_DATA.basmala));
+          return;
+        }
+        var words = ln.split(' ');
+        var line = h('div', { class: 'mz-line' + (words.length <= 3 ? ' mz-center' : '') });
+        words.forEach(function (t, i) {
+          if (/^[٠-٩]+$/.test(t)) { line.append(h('span', { class: 'mz-num' }, t)); return; }
+          line.append(document.createTextNode((i ? ' ' : '') + t));
+        });
+        body.append(line);
+      });
+
+      var st = pageStart(page), en = pageEnd(page);
+      var top = h('div', { class: 'mz-top' },
+        h('span', null, 'المصحف المدني · صفحة ' + ar(page)),
+        h('span', null, st[0] === en[0] ? 'سورة ' + surahName(st[0]) : 'من سورة ' + surahName(st[0]) + ' إلى سورة ' + surahName(en[0]))
+      );
+
+      function go(n) {
+        if (n < 1 || n > MUSHAF_N || n === page) return;
+        location.hash = '#/mushaf/' + n;
+      }
+
+      var strip = h('div', { class: 'mz-strip' });
+      function paintStrip() {
+        strip.textContent = '';
+        var w = getWird();
+        if (!w) {
+          strip.append(h('span', { class: 'mz-strip-txt' }, 'لم تحدّد ورداً يومياً بعد.'),
+            h('a', { class: 'mz-link', href: '#/wird' }, 'افتح الورد'));
+          return;
+        }
+        var p = wirdPortion(w);
+        if (p.finished) {
+          strip.append(h('span', { class: 'mz-strip-txt' }, 'أتممت المصحف — تقبّل الله.'),
+            h('a', { class: 'mz-link', href: '#/wird' }, 'الورد'));
+          return;
+        }
+        var doneToday = wirdDoneToday(w), ld = w.lastDone;
+        if (doneToday && ld && page >= ld.from && page <= ld.to) {
+          strip.append(h('span', { class: 'mz-strip-txt' }, 'أُنجز ورد اليوم ✓'),
+            h('a', { class: 'mz-link', href: '#/mushaf/' + p.from }, 'الورد القادم: صفحة ' + ar(p.from)));
+          return;
+        }
+        if (page < p.from) {
+          strip.append(h('span', { class: 'mz-strip-txt' }, doneToday
+              ? 'أنجزت ورد اليوم — والقادم من الصفحة ' + ar(p.from) + '.'
+              : 'أنت قبل ورد اليوم (الصفحة ' + ar(p.from) + (p.count > 1 ? ' إلى ' + ar(p.to) : '') + ').'),
+            h('a', { class: 'mz-link', href: '#/mushaf/' + p.from }, 'إلى ورد اليوم'));
+          return;
+        }
+        if (page > p.to) {
+          strip.append(h('span', { class: 'mz-strip-txt' }, 'أنت بعد ورد اليوم.'),
+            h('a', { class: 'mz-link', href: '#/mushaf/' + p.from }, 'ارجع إلى وردي'));
+          return;
+        }
+        strip.append(h('span', { class: 'mz-strip-txt' }, doneToday
+          ? 'أُنجز ورد اليوم ✓'
+          : 'من ورد اليوم: ' + ar(page - p.from + 1) + ' من ' + ar(p.count)));
+        if (!doneToday && page >= p.to) {
+          strip.append(h('button', { class: 'mz-link', type: 'button', onclick: function () {
+            if (!wirdMarkDone()) return;
+            toast('تمّ ورد اليوم — تقبّل الله');
+            paintStrip();
+          } }, 'أنجزت ورد اليوم'));
+        } else {
+          strip.append(h('a', { class: 'mz-link', href: '#/wird' }, 'الورد'));
+        }
+      }
+
+      var jumpInput = h('input', { type: 'number', min: '1', max: String(MUSHAF_N), inputmode: 'numeric', class: 'mz-inp', placeholder: 'رقم الصفحة (١–٦٠٤)' });
+      var jumpBox = h('div', { class: 'mz-jump', hidden: 'hidden' },
+        h('div', { class: 'mz-jump-row' },
+          jumpInput,
+          h('button', { class: 'btn', type: 'button', onclick: function () {
+            var n = parseInt(jumpInput.value, 10);
+            if (!n || n < 1 || n > MUSHAF_N) { toast('أدخل رقم صفحة بين ١ و٦٠٤'); return; }
+            jumpBox.hidden = true;
+            go(n);
+          } }, 'انتقل')
+        )
+      );
+
+      var nav = h('div', { class: 'mz-nav' },
+        h('button', { class: 'mz-btn', type: 'button', disabled: page <= 1, onclick: function () { go(page - 1); } }, 'السابقة'),
+        h('button', { class: 'mz-pg', type: 'button', onclick: function () {
+          jumpBox.hidden = !jumpBox.hidden;
+          if (!jumpBox.hidden) jumpInput.focus();
+        } }, ar(page) + ' / ' + ar(MUSHAF_N)),
+        h('button', { class: 'mz-btn', type: 'button', disabled: page >= MUSHAF_N, onclick: function () { go(page + 1); } }, 'التالية')
+      );
+
+      node.append(strip, top, pageEl, jumpBox, nav);
+
+      /* ملاءمة الصفحة: السطر كما في المطبوع لا يلتفّ، فنصغّر الخط حتى يدخل عرضاً،
+         ثم نوسّع تباعد السطور حتى تمتلئ الصفحة كما في المطبوع */
+      function fit() {
+        var navH = nav.offsetHeight || 0;
+        var topY = pageEl.getBoundingClientRect().top;
+        var avail = window.innerHeight - topY - navH - 46;
+        if (avail < 180) avail = 180;
+        pageEl.style.minHeight = avail + 'px';
+        var budget = avail - (foot.offsetHeight || 30) - 26;
+        if (budget < 120) budget = 120;
+        body.classList.add('is-measure');
+        var lines = body.querySelectorAll('.mz-line');
+        var lo = 8, hi = 46, best = 8, k, i, mid, ok;
+        for (k = 0; k < 16; k++) {
+          mid = (lo + hi) / 2;
+          body.style.fontSize = mid + 'px';
+          ok = body.scrollHeight <= budget;
+          if (ok) {
+            for (i = 0; i < lines.length; i++) {
+              if (lines[i].scrollWidth > lines[i].clientWidth + 1) { ok = false; break; }
+            }
+          }
+          if (ok) { best = mid; lo = mid; } else { hi = mid; }
+        }
+        best = Math.max(10, best);
+        body.style.fontSize = best + 'px';
+        body.classList.remove('is-measure');
+      }
+
+      function mount() {
+        paintStrip();
+        fit();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit).catch(function () {});
+        window.addEventListener('resize', fit);
+        onLeave(function () { window.removeEventListener('resize', fit); });
+      }
+
+      return { node: node, title: 'المصحف', mount: mount };
     });
   };
 

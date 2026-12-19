@@ -1051,6 +1051,15 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     }
   };
 
+  /* رسالة قصيرة عائمة، متاحة لكل الأقسام */
+  function toast(msg) {
+    var old = document.querySelector('.toast');
+    if (old) old.remove();
+    var el = h('div', { class: 'toast' }, msg);
+    document.body.append(el);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, 1800);
+  }
+
   var LS = {
     bookmark: 'sj.bookmark',
     readerMode: 'sj.readerMode',

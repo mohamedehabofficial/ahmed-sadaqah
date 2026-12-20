@@ -1,5 +1,5 @@
-/* عامل الخدمة: يعمل الصفحة دون اتصال بعد أول زيارة. آمن لأي استضافة ثابتة. */
-var CACHE = 'ahmed-sadaqah-flat-v28';
+/* عامل الخدمة: يعمل الموقع دون اتصال بعد أول زيارة. آمن لأي استضافة ثابتة. */
+var CACHE = 'ahmed-sadaqah-flat-v29';
 var CORE = [
   './index.html',
   './manifest.webmanifest',
@@ -19,14 +19,25 @@ var CORE = [
   './noto-sans-arabic-400.woff2',
   './icon-192.png',
   './icon-512.png',
+  './icon-maskable-512.png',
   './apple-touch-icon.png',
-  './favicon-32.png'
+  './favicon-32.png',
+  './card-ayah-boy.jpg',
+  './ahmed-kaaba.jpg',
+  './post-2021-04-02-al-imran.jpg',
+  './post-2021-04-02-ramadan.jpg',
+  './post-2021-05-02-quran-tasbih.jpg',
+  './post-2021-10-05-corona.jpg',
+  './post-2022-11-27-wasiyati.jpg',
+  './post-2023-10-25-malak-almawt.jpg',
+  './post-salawat-friday.jpg'
 ];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      /* جلب كل ملف بلا اعتماد على كاش المتصفح، حتى تصل النسخة الجديدة مع كل إصدار */
+      /* جلب كل ملف بلا اعتماد على كاش المتصفح، حتى تصل النسخة الجديدة مع كل إصدار.
+         ملف واحد يفشل لا يمنع تثبيت العامل ولا يمنع بقية الملفات. */
       return Promise.all(CORE.map(function (u) {
         return fetch(u, { cache: 'reload' }).then(function (res) {
           if (res && res.ok) return cache.put(u, res);
@@ -39,7 +50,10 @@ self.addEventListener('install', function (event) {
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+      /* كاش التلاوات المحفوظة (sj-audio-v1) يبقى كما هو: هو اختيار صاحب الجهاز */
+      return Promise.all(keys.filter(function (k) {
+        return k !== CACHE && k !== 'sj-audio-v1';
+      }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });

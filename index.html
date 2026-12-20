@@ -348,6 +348,50 @@ main {
 .play-btn:hover { background: var(--accent-soft); }
 .play-btn svg { width: 16px; height: 16px; fill: currentColor; }
 .play-btn.is-playing { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pbtn.psave {
+  width: auto;
+  padding: 0 10px;
+  font: inherit;
+  font-size: .76rem;
+  white-space: nowrap;
+  border-radius: 10px;
+}
+.pbtn.psave.is-saved { border-color: var(--accent); color: var(--accent); }
+.pbtn.psave[disabled] { opacity: .65; }
+.pstore {
+  font-size: .74rem;
+  color: var(--ink-soft);
+  padding: 4px 2px 0;
+  text-align: center;
+}
+.dl-btn {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent-ink);
+  font: inherit; font-size: .78rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dl-btn.is-saved { border-color: var(--accent); color: var(--accent); }
+.dl-btn[disabled] { opacity: .65; cursor: default; }
+.store-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.store-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.store-main { flex: 1 1 auto; min-width: 0; }
+.store-title { font-size: .92rem; }
+.store-sub { font-size: .78rem; color: var(--ink-soft); }
+.store-del {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font: inherit; font-size: .78rem;
+  cursor: pointer;
+}
 
 .empty {
   padding: 40px 10px;
@@ -754,6 +798,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       <div class="ptitle" id="p-title"></div>
       <div class="psub" id="p-sub"></div>
     </div>
+    <button class="pbtn psave" id="p-save" type="button" aria-label="حفظ السورة للاستماع دون اتصال" hidden>حمّل</button>
     <button class="pbtn" id="p-next" type="button" aria-label="التالي">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
     </button>
@@ -766,6 +811,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     <input type="range" id="p-seek" min="0" max="1000" value="0" step="1" aria-label="موضع التشغيل">
     <span id="p-dur">٠:٠٠</span>
   </div>
+  <div class="pstore" id="p-store" hidden></div>
   <div class="perr" id="p-err" hidden></div>
 </div>
 
@@ -774,6 +820,95 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
 </noscript>
 
 <script>
+/* =========================================================
+   التلاوات دون اتصال — تُحفظ في كاش المتصفح على الجهاز نفسه
+   الحجم والسجلّ في localStorage، والملفات في Cache API.
+   ========================================================= */
+(function () {
+  'use strict';
+  var CACHE = 'sj-audio-v1';
+  var META_KEY = 'sj.audio.meta';
+
+  function hasSupport() { try { return 'caches' in window && !!window.fetch; } catch (e) { return false; } }
+  function meta() {
+    try { return JSON.parse(localStorage.getItem(META_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function setMeta(m) {
+    try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function open() { return caches.open(CACHE); }
+
+  function cached(url) {
+    if (!hasSupport()) return Promise.resolve(false);
+    return open().then(function (c) { return c.match(url); }).then(function (r) { return !!r; }).catch(function () { return false; });
+  }
+  function blobUrl(url) {
+    if (!hasSupport()) return Promise.resolve(null);
+    return open().then(function (c) { return c.match(url); }).then(function (r) {
+      return r ? r.blob() : null;
+    }).then(function (b) { return b ? URL.createObjectURL(b) : null; }).catch(function () { return null; });
+  }
+  function sizeOf(url) {
+    return fetch(url, { method: 'HEAD' }).then(function (r) {
+      var n = parseInt(r.headers.get('Content-Length') || '0', 10);
+      return isFinite(n) && n > 0 ? n : 0;
+    }).catch(function () { return 0; });
+  }
+  function save(url, info, onProgress) {
+    if (!hasSupport()) return Promise.reject(new Error('unsupported'));
+    return fetch(url, { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error('http ' + res.status);
+      var total = parseInt(res.headers.get('Content-Length') || '0', 10);
+      if (!res.body || !res.body.getReader) {
+        return res.blob().then(function (b) { return { blob: b }; });
+      }
+      var reader = res.body.getReader();
+      var chunks = [], got = 0;
+      return (function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) return { blob: new Blob(chunks, { type: 'audio/mpeg' }) };
+          chunks.push(r.value);
+          got += r.value.length;
+          if (onProgress) { try { onProgress(got, total); } catch (e) {} }
+          return pump();
+        });
+      })();
+    }).then(function (out) {
+      return open().then(function (c) {
+        return c.put(url, new Response(out.blob, {
+          headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(out.blob.size) }
+        }));
+      }).then(function () {
+        var m = meta();
+        m[url] = { title: (info && info.title) || '', sub: (info && info.sub) || '', size: out.blob.size, at: Date.now() };
+        setMeta(m);
+        return out.blob.size;
+      });
+    });
+  }
+  function remove(url) {
+    if (!hasSupport()) return Promise.resolve();
+    return open().then(function (c) { return c.delete(url); }).then(function () {
+      var m = meta(); delete m[url]; setMeta(m);
+    }).catch(function () {});
+  }
+  function clear() {
+    if (!hasSupport()) { setMeta({}); return Promise.resolve(); }
+    return caches.delete(CACHE).then(function () { setMeta({}); }).catch(function () {});
+  }
+  function list() {
+    var m = meta();
+    return Object.keys(m).map(function (url) {
+      return { url: url, title: m[url].title || '', sub: m[url].sub || '', size: m[url].size || 0, at: m[url].at || 0 };
+    }).sort(function (a, b) { return b.at - a.at; });
+  }
+  function total() { return list().reduce(function (sum, it) { return sum + (it.size || 0); }, 0); }
+  window.AudioStore = {
+    cached: cached, blobUrl: blobUrl, sizeOf: sizeOf, save: save, remove: remove,
+    clear: clear, list: list, total: total, supported: hasSupport
+  };
+})();
+
 /* مشغّل صوتي بسيط: عنصر صوت واحد يخدم كل الأقسام (التلاوات والخطب). */
 (function () {
   'use strict';
@@ -885,17 +1020,31 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     index = i;
     var track = playlist[index];
     showError('');
-    audio.src = track.url;
     var saved = readPositions()[track.url] || 0;
-    if (saved > 3) {
-      audio.addEventListener('loadedmetadata', function once() {
-        audio.removeEventListener('loadedmetadata', once);
-        if (saved < audio.duration - 5) audio.currentTime = saved;
-      });
+    var started = false;
+
+    function start(src) {
+      if (started) return;
+      started = true;
+      audio.src = src;
+      if (saved > 3) {
+        audio.addEventListener('loadedmetadata', function once() {
+          audio.removeEventListener('loadedmetadata', once);
+          if (saved < audio.duration - 5) audio.currentTime = saved;
+        });
+      }
+      if (autoplay !== false) {
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () { showError('تعذّر بدء التشغيل. اضغط زر التشغيل مرة أخرى.'); });
+      }
+      render();
     }
-    if (autoplay !== false) {
-      var p = audio.play();
-      if (p && p.catch) p.catch(function () { showError('تعذّر بدء التشغيل. اضغط زر التشغيل مرة أخرى.'); });
+
+    /* إن كانت السورة محفوظة على الجهاز تُقرأ من الكاش مباشرة، وإلا من الشبكة */
+    if (window.AudioStore && window.AudioStore.supported()) {
+      window.AudioStore.blobUrl(track.url).then(function (u) { start(u || track.url); }, function () { start(track.url); });
+    } else {
+      start(track.url);
     }
     render();
   }
@@ -2024,6 +2173,128 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     }, icon('play'));
   }
 
+  /* =========================================================
+     الاستماع دون اتصال: زر الحفظ لكل سورة، ولوحة المحفوظ
+     ========================================================= */
+  function fmtSize(bytes) {
+    if (!bytes) return 'حجم غير معروف';
+    var mb = bytes / (1024 * 1024);
+    if (mb < 1) return ar(Math.max(1, Math.round(bytes / 1024))) + ' كيلوبايت';
+    return ar(Math.round(mb * 10) / 10) + ' ميجا';
+  }
+
+  var rowSaves = [];
+  function refreshRowSaves() {
+    rowSaves.forEach(function (entry) {
+      if (!window.AudioStore || !window.AudioStore.supported()) return;
+      if (entry.busy) return;
+      window.AudioStore.cached(entry.url).then(function (ok) {
+        if (entry.busy) return;
+        entry.paint(ok ? 'saved' : 'idle', ok ? 'محفوظة ✓' : 'حمّل');
+      });
+    });
+  }
+
+  function downloadButton(track, onChange) {
+    var btn = h('button', { class: 'dl-btn', type: 'button' }, 'حمّل');
+    var entry = { url: track.url, busy: false, paint: null };
+    function paint(state, label) {
+      entry.busy = (state === 'busy');
+      btn.textContent = label;
+      btn.classList.toggle('is-saved', state === 'saved');
+      btn.disabled = state === 'busy';
+    }
+    entry.paint = paint;
+    rowSaves.push(entry);
+    if (!window.AudioStore || !window.AudioStore.supported()) {
+      btn.disabled = true;
+      btn.textContent = 'حفظ غير متاح';
+      return btn;
+    }
+    window.AudioStore.cached(track.url).then(function (ok) {
+      if (ok) paint('saved', 'محفوظة ✓'); else paint('idle', 'حمّل');
+    });
+    btn.addEventListener('click', function () {
+      window.AudioStore.cached(track.url).then(function (ok) {
+        if (ok) {
+          if (window.confirm('«' + track.title + '» محفوظة للاستماع دون اتصال. أتحذفها؟')) {
+            window.AudioStore.remove(track.url).then(function () {
+              paint('idle', 'حمّل');
+              if (onChange) onChange();
+            });
+          }
+          return;
+        }
+        paint('busy', 'جارٍ الحجم…');
+        window.AudioStore.sizeOf(track.url).then(function (size) {
+          var ask = '«' + track.title + '» — ' + track.sub + '\nالحجم: ' + fmtSize(size) +
+            '\nأحفظها للاستماع دون اتصال؟';
+          if (!window.confirm(ask)) { paint('idle', 'حمّل'); return; }
+          paint('busy', '٠٪');
+          window.AudioStore.save(track.url, track, function (got, tot) {
+            var pct = tot ? Math.min(100, Math.round((got / tot) * 100)) : 0;
+            paint('busy', ar(pct) + '٪');
+          }).then(function () {
+            paint('saved', 'محفوظة ✓');
+            toast('حُفظت السورة للاستماع دون اتصال');
+            if (onChange) onChange();
+          }).catch(function () {
+            paint('idle', 'حمّل');
+            toast('تعذّر الحفظ — تحقّق من الاتصال');
+          });
+        });
+      });
+    });
+    return btn;
+  }
+
+  function storageCard(onChange) {
+    var card = h('div', { class: 'card' });
+    function paint() {
+      card.textContent = '';
+      if (!window.AudioStore || !window.AudioStore.supported()) {
+        card.append(h('p', { class: 'muted small', style: 'margin:0' }, 'حفظ التلاوات غير متاح في هذا المتصفح.'));
+        return;
+      }
+      var items = window.AudioStore.list();
+      var total = window.AudioStore.total();
+      card.append(h('div', { class: 'muted small', style: 'margin-bottom:6px' }, 'الاستماع دون اتصال'));
+      card.append(h('p', { class: 'muted small', style: 'margin:0' },
+        items.length
+          ? ('المحفوظ على جهازك: ' + fmtSize(total) + ' — ' + ar(items.length) + (items.length === 1 ? ' سورة' : ' سور'))
+          : 'لا شيء محفوظ بعد. اضغط «حمّل» أمام أي سورة، أو من المشغّل أثناء السماع.'));
+      if (items.length) {
+        var ul = h('ul', { class: 'store-list' });
+        items.forEach(function (it) {
+          ul.append(h('li', { class: 'store-item' },
+            h('div', { class: 'store-main' },
+              h('div', { class: 'store-title' }, it.title || 'تلاوة'),
+              h('div', { class: 'store-sub' }, (it.sub ? it.sub + ' · ' : '') + fmtSize(it.size))
+            ),
+            h('button', {
+              class: 'store-del', type: 'button', 'aria-label': 'احذف هذه التلاوة',
+              onclick: function () {
+                window.AudioStore.remove(it.url).then(function () { paint(); if (onChange) onChange(); });
+              }
+            }, 'احذف')
+          ));
+        });
+        card.append(ul);
+        card.append(h('button', {
+          class: 'btn btn-ghost', type: 'button', style: 'width:100%;margin-top:8px',
+          onclick: function () {
+            if (!window.confirm('أمحو كل التلاوات المحفوظة على الجهاز؟')) return;
+            window.AudioStore.clear().then(function () { paint(); if (onChange) onChange(); });
+          }
+        }, 'امسح كل المحفوظ'));
+      }
+      card.append(h('p', { class: 'muted small', style: 'margin:10px 0 0;line-height:1.9' },
+        'لا يُحفظ شيء إلا ما تضغط «حمّل» عليه. والحفظ على جهازك وحده.'));
+    }
+    paint();
+    return card;
+  }
+
   views.listen = function () {
     return needReciters().then(function () {
       var data = window.RECITERS_DATA;
@@ -2059,6 +2330,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
 
       var node = h('div', null,
         h('p', { class: 'muted small', style: 'margin:14px 0 0' }, 'المصاحف الكاملة المتاحة: ' + ar(data.reciters.length) + ' قارئًا'),
+        storageCard(),
         h('div', { class: 'search' }, input),
         list
       );
@@ -2089,11 +2361,13 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
               h('a', { class: 'row-main', href: '#/quran/' + s.n, style: 'text-decoration:none;color:inherit' },
                 h('span', { class: 'row-title', text: s.name }),
                 h('span', { class: 'row-sub', text: s.type + ' · ' + ar(s.count) + ' آية' })
-              )
+              ),
+              downloadButton(playlist[i], paintStoreLine)
             )
           ));
         });
         listBox.append(list);
+        paintStoreLine();
       }
 
       var chips = null;
@@ -2113,12 +2387,22 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         });
       }
 
+      var storeLine = h('p', { class: 'muted small', style: 'margin:6px 0 0' });
+      function paintStoreLine() {
+        if (!window.AudioStore || !window.AudioStore.supported()) { storeLine.textContent = ''; return; }
+        var n = window.AudioStore.list().length;
+        storeLine.textContent = n
+          ? ('المحفوظ دون اتصال: ' + fmtSize(window.AudioStore.total()) + ' — ' + ar(n) + (n === 1 ? ' سورة' : ' سور') + ' · إدارتها من صفحة «استمع»')
+          : 'اضغط «حمّل» أمام أي سورة لحفظها للاستماع دون اتصال.';
+      }
+
       var node = h('div', null,
         h('div', { class: 'surah-head' },
           h('h1', null, rec.name),
           h('div', { class: 'meta' }, 'المصحف كامل — ' + ar(114) + ' سورة')
         ),
         chips,
+        storeLine,
         listBox
       );
 
@@ -3287,6 +3571,85 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
   }
 
   Player.onChange(function () { /* تحديث الأزرار يتم داخل المشغّل */ });
+
+  /* =========================================================
+     الحفظ من داخل المشغّل نفسه — يظهر مكان السماع
+     ========================================================= */
+  (function () {
+    var pSave = document.getElementById('p-save');
+    var pStore = document.getElementById('p-store');
+    if (!pSave || !pStore) return;
+    var currentUrl = null;
+
+    function paintStore() {
+      if (!window.AudioStore || !window.AudioStore.supported()) { pStore.hidden = true; return; }
+      var items = window.AudioStore.list();
+      pStore.hidden = !items.length;
+      pStore.textContent = items.length
+        ? ('محفوظ دون اتصال: ' + fmtSize(window.AudioStore.total()) + ' — ' + ar(items.length) + (items.length === 1 ? ' سورة' : ' سور'))
+        : '';
+    }
+
+    function paintSave(state, label) {
+      pSave.textContent = label;
+      pSave.classList.toggle('is-saved', state === 'saved');
+      pSave.disabled = state === 'busy';
+    }
+
+    pSave.addEventListener('click', function () {
+      var track = Player.current();
+      if (!track || !track.url) return;
+      if (!window.AudioStore || !window.AudioStore.supported()) { toast('الحفظ غير متاح في هذا المتصفح'); return; }
+      window.AudioStore.cached(track.url).then(function (ok) {
+        if (ok) {
+          if (!window.confirm('«' + track.title + '» محفوظة على جهازك. أتحذفها؟')) return;
+          window.AudioStore.remove(track.url).then(function () {
+            paintSave('idle', 'حمّل');
+            paintStore();
+            refreshRowSaves();
+            toast('حُذفت من المحفوظ');
+          });
+          return;
+        }
+        paintSave('busy', 'جارٍ الحجم…');
+        window.AudioStore.sizeOf(track.url).then(function (size) {
+          var ask = '«' + track.title + '» — ' + track.sub + '\nالحجم: ' + fmtSize(size) +
+            '\nأحفظها للاستماع دون اتصال؟';
+          if (!window.confirm(ask)) { paintSave('idle', 'حمّل'); return; }
+          paintSave('busy', '٠٪');
+          window.AudioStore.save(track.url, track, function (got, tot) {
+            var pct = tot ? Math.min(100, Math.round((got / tot) * 100)) : 0;
+            paintSave('busy', ar(pct) + '٪');
+          }).then(function () {
+            paintSave('saved', 'محفوظة ✓');
+            paintStore();
+            refreshRowSaves();
+            toast('حُفظت للاستماع دون اتصال');
+          }).catch(function () {
+            paintSave('idle', 'حمّل');
+            toast('تعذّر الحفظ — تحقّق من الاتصال');
+          });
+        });
+      });
+    });
+
+    Player.onChange(function (st) {
+      var track = st.track;
+      if (!track) { pSave.hidden = true; paintStore(); currentUrl = null; return; }
+      if (!window.AudioStore || !window.AudioStore.supported()) { pSave.hidden = true; return; }
+      pSave.hidden = false;
+      if (currentUrl !== track.url) {
+        currentUrl = track.url;
+        window.AudioStore.cached(track.url).then(function (ok) {
+          if (currentUrl !== track.url) return;
+          paintSave(ok ? 'saved' : 'idle', ok ? 'محفوظة ✓' : 'حمّل');
+        });
+      }
+      paintStore();
+    });
+    paintStore();
+  })();
+
   route();
 })();
 

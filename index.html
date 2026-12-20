@@ -594,6 +594,7 @@ main {
   border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
 }
 .sk-name-form .btn { flex: 0 0 auto; white-space: nowrap; }
+.sk-bar { margin: 0 0 12px; }
 
 /* ---------- الصور ---------- */
 .gallery { margin-top: 14px; }
@@ -3451,6 +3452,24 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     page = Math.min(MUSHAF_N, Math.max(1, page));
     return Promise.all([needQuran(), needMushaf()]).then(function () {
       var node = h('div', { class: 'mz-wrap' });
+      var skJuz = skRemembered();
+      if (skJuz) {
+        var skActs = h('div', { class: 'sk-actions' });
+        if (skTokenFor(skJuz)) {
+          skActs.append(h('button', { class: 'btn btn-primary', type: 'button', onclick: function () {
+            skMarkDone(skJuz).then(function (ok) {
+              if (!ok) return;
+              skForgotten();
+              location.hash = '#/khatma-jamaa';
+            });
+          } }, 'تمّت القراءة'));
+        }
+        skActs.append(h('a', { class: 'btn', href: '#/khatma-jamaa', style: 'text-decoration:none' }, 'رجوع إلى الختمة'));
+        node.append(h('div', { class: 'card sk-bar' },
+          h('p', { class: 'sk-note', style: 'margin:0 0 2px' }, 'الجزء ' + ar(skJuz) + ' من الختمة المشتركة'),
+          skActs
+        ));
+      }
       var body = h('div', { class: 'mz-body is-measure' });
       var foot = h('div', { class: 'mz-foot' }, h('span', { class: 'mz-pn' }, 'صفحة ' + ar(page)));
       var pageEl = h('div', { class: 'mz-page' }, body, foot);
@@ -3728,6 +3747,61 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     return 'يُترك بعد ' + ar(hrs) + ' ساعة';
   }
 
+  function skJuzStart(juz) {
+    var arr = (window.QURAN_DATA && window.QURAN_DATA.juz) || [];
+    var e = arr[juz - 1];
+    return e ? { surah: e.surah, ayah: e.ayah } : null;
+  }
+
+  /* صفحة المصحف المدني التي يقع فيها أول الجزء، من خريطة المصحف نفسها (QP) */
+  function skPageFor(surah, ayah) {
+    if (typeof QP === 'undefined' || !QP || !QP.length) return null;
+    var page = null;
+    for (var i = 0; i < QP.length; i++) {
+      var ps = QP[i][0], pa = QP[i][1];
+      if (ps < surah || (ps === surah && pa <= ayah)) page = i + 1;
+      else break;
+    }
+    return page;
+  }
+
+  function skRemember(juz) {
+    try { sessionStorage.setItem('sk.juz', JSON.stringify({ juz: juz, at: Date.now() })); } catch (e) {}
+  }
+  function skForgotten() {
+    try { sessionStorage.removeItem('sk.juz'); } catch (e) {}
+  }
+  function skRemembered() {
+    var raw = null;
+    try { raw = sessionStorage.getItem('sk.juz'); } catch (e) { return null; }
+    if (!raw) return null;
+    var info = null;
+    try { info = JSON.parse(raw); } catch (e) { return null; }
+    if (!info || !info.juz || (Date.now() - info.at) > 12 * 3600 * 1000) return null;
+    return info.juz;
+  }
+
+  /* يفتح الجزء في المصحف عند أول صفحة فيه */
+  function skOpenJuz(juz) {
+    return needQuran().then(function () {
+      var st = skJuzStart(juz);
+      if (!st) return false;
+      var page = skPageFor(st.surah, st.ayah);
+      skRemember(juz);
+      location.hash = page ? ('#/mushaf/' + page) : ('#/quran/' + st.surah + '/' + st.ayah);
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  function skMarkDone(juz) {
+    var token = skTokenFor(juz);
+    if (!token) return Promise.resolve(false);
+    return skRequest('/api/done', { juz: juz, token: token }).then(function (d) {
+      if (d && d.ok) { skSetToken(juz, null); return true; }
+      return false;
+    }).catch(function () { return false; });
+  }
+
   function skErrorText(d) {
     if (!d) return 'تعذّر الاتصال.';
     if (d.error === 'taken') return d.name ? ('أخذه ' + d.name + ' قبلك.') : 'أخذه أحدٌ قبلك.';
@@ -3776,6 +3850,69 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     var openJuz = null;
     var busy = false;
 
+    var sheetEl = null;
+    function closeJuzSheet() {
+      if (sheetEl && sheetEl.parentNode) sheetEl.parentNode.removeChild(sheetEl);
+      sheetEl = null;
+    }
+
+    function openJuzSheet(juz) {
+      closeJuzSheet();
+      var p = state ? state.parts[juz - 1] : { status: 'free', mine: false };
+      var mine = p.status === 'taken' && (!!p.mine || !!skTokenFor(juz));
+      var body = h('div', { class: 'sheet-body' });
+      var acts = h('div', { class: 'sk-actions' });
+
+      if (p.status === 'free') {
+        body.append(h('p', { class: 'muted small', style: 'margin:0 0 10px' }, 'الجزء ' + ar(juz) + ' حرّ الآن.'));
+        acts.append(
+          h('button', { class: 'btn btn-primary', type: 'button', onclick: function () {
+            closeJuzSheet();
+            take(juz, true);
+          } }, 'خذه واقرأه'),
+          h('button', { class: 'btn', type: 'button', onclick: function () {
+            closeJuzSheet();
+            take(juz, false);
+          } }, 'خذه فقط')
+        );
+      } else if (mine) {
+        body.append(h('p', { class: 'muted small', style: 'margin:0 0 10px' },
+          'الجزء ' + ar(juz) + ' معك' + (p.name ? ' — ' + p.name : '') + '. ' + skLeftText(p.expires_at) + '، ثم يعود حرًّا.'));
+        acts.append(
+          h('button', { class: 'btn btn-primary', type: 'button', onclick: function () {
+            closeJuzSheet();
+            skOpenJuz(juz);
+          } }, 'اقرأه'),
+          h('button', { class: 'btn', type: 'button', onclick: function () {
+            closeJuzSheet();
+            markDone(juz);
+          } }, 'تمّت القراءة'),
+          h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () {
+            closeJuzSheet();
+            release(juz);
+          } }, 'أتركه لغيري')
+        );
+      } else if (p.status === 'taken') {
+        body.append(h('p', { class: 'muted small', style: 'margin:0' },
+          'أخذه ' + (p.name || 'أحد المشاركين') + '. ' + (skLeftText(p.expires_at) ? skLeftText(p.expires_at) + '، ثم يعود حرًّا.' : '')));
+      } else {
+        body.append(h('p', { class: 'muted small', style: 'margin:0' }, 'الجزء ' + ar(juz) + ' تمّت قراءته.' + (p.name ? ' — ' + p.name : '')));
+      }
+      if (acts.childNodes.length) body.append(acts);
+
+      sheetEl = h('div', { class: 'sheet-wrap' },
+        h('div', { class: 'sheet' },
+          h('div', { class: 'sheet-head' },
+            h('div', { class: 'sheet-title' }, 'الجزء ' + ar(juz)),
+            h('button', { class: 'sheet-close', type: 'button', 'aria-label': 'إغلاق', onclick: closeJuzSheet }, '\u00d7')
+          ),
+          body
+        )
+      );
+      sheetEl.addEventListener('click', function (e) { if (e.target === sheetEl) closeJuzSheet(); });
+      document.body.append(sheetEl);
+    }
+
     function reload() {
       loading = !state;
       paint();
@@ -3807,9 +3944,12 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       });
     }
 
-    function take(juz) {
+    function take(juz, readNow) {
       act(skRequest('/api/claim', { juz: juz, vid: skVid() }).then(function (d) {
         if (d && d.ok) { skSetToken(juz, d.token); openJuz = juz; }
+        return d;
+      }).then(function (d) {
+        if (d && d.ok && readNow) skOpenJuz(juz);
         return d;
       }));
     }
@@ -3822,11 +3962,10 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     }
 
     function markDone(juz) {
-      var token = skTokenFor(juz);
-      if (!token) { notice = skErrorText({ error: 'not_yours' }); paint(); return; }
-      act(skRequest('/api/done', { juz: juz, token: token }).then(function (d) {
-        if (d && d.ok) { skSetToken(juz, null); openJuz = null; }
-        return d;
+      if (!skTokenFor(juz)) { notice = skErrorText({ error: 'not_yours' }); paint(); return; }
+      act(skMarkDone(juz).then(function (ok) {
+        if (ok) openJuz = null;
+        return ok ? { ok: true } : { ok: false, error: 'not_yours' };
       }));
     }
 
@@ -3886,10 +4025,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
             class: cls, type: 'button', 'aria-label': label, disabled: (!state || busy) ? true : null,
             onclick: function () {
               if (!state || busy) return;
-              if (p.status === 'free') { take(juz); return; }
-              if (p.status === 'taken' && mine) { openJuz = juz; paint(); return; }
-              if (p.status === 'taken' && !mine) { notice = skErrorText({ error: 'taken', name: p.name }); paint(); return; }
-              if (p.status === 'done') { notice = 'الجزء ' + ar(juz) + ' تمّت قراءته.'; paint(); }
+              openJuzSheet(juz);
             }
           }, ar(juz)));
         })(j);
@@ -4015,7 +4151,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         node.append(h('div', { class: 'card', style: 'margin-top:14px' },
           h('div', { class: 'sk-head' }, h('h3', { style: 'font-size:1rem;margin:0' }, 'الأجزاء')),
           grid(),
-          h('p', { class: 'muted small', style: 'margin:10px 0 0' }, 'اضغط جزءًا حرًّا لتأخذه. الجزء المحجوز يعود حرًّا تلقائيًا إذا لم يُعلَّم خلال يوم.')
+          h('p', { class: 'muted small', style: 'margin:10px 0 0' }, 'اضغط جزءًا لترى خياراته. الجزء المحجوز يعود حرًّا تلقائيًا إذا لم يُعلَّم خلال يومين.')
         ));
         append(node, minePanel());
         append(node, takenList());
@@ -4025,7 +4161,11 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       }
     }
 
-    return { node: node, title: 'الختمة المشتركة', mount: function () { reload(); } };
+    return { node: node, title: 'الختمة المشتركة', mount: function () {
+      skForgotten();
+      onLeave(closeJuzSheet);
+      reload();
+    } };
   };
 
   /* =========================================================

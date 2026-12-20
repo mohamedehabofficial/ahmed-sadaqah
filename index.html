@@ -1095,7 +1095,6 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     theme: 'sj.theme',
     khatma: 'sj.khatma',
     wird: 'sj.wird',
-    wirdCal: 'sj.wirdCal',
     city: 'sj.city',
     coords: 'sj.coords',
     prayerPrefix: 'sj.prayer.'
@@ -2880,114 +2879,6 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         return box;
       }
 
-      /* =========================================================
-         تذكير الورد في تقويم الجهاز
-         يُنشأ ملف ICS داخل الصفحة حسب التكرار المختار: حدث متكرر كل يوم
-         لكل موعد بين ٧ صباحاً و١١ مساءً، والتنبيه من التقويم نفسه،
-         فلا يعتمد على اتصال ولا على إشعارات المتصفح.
-         ========================================================= */
-      var CAL_FROM = 7, CAL_TO = 23;
-      var CAL_CHOICES = [1, 2, 3, 4];
-
-      function calPad(n) { return (n < 10 ? '0' : '') + n; }
-      function calLocal(d) {
-        return d.getFullYear() + calPad(d.getMonth() + 1) + calPad(d.getDate()) + 'T' + calPad(d.getHours()) + calPad(d.getMinutes()) + '00';
-      }
-      function calUtc(d) {
-        return d.getUTCFullYear() + calPad(d.getUTCMonth() + 1) + calPad(d.getUTCDate()) + 'T' + calPad(d.getUTCHours()) + calPad(d.getUTCMinutes()) + calPad(d.getUTCSeconds()) + 'Z';
-      }
-      function calEscape(t) {
-        return String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-      }
-      function calFileName(every) { return 'wird-reminder-' + every + 'h.ics'; }
-      function calIcs(every) {
-        var now = new Date();
-        var stamp = calUtc(now);
-        var out = [
-          'BEGIN:VCALENDAR',
-          'VERSION:2.0',
-          'PRODID:-//Sadaqah Jariya//Wird//AR',
-          'CALSCALE:GREGORIAN',
-          'METHOD:PUBLISH',
-          'X-WR-CALNAME:' + calEscape('ورد اليوم'),
-          'X-WR-TIMEZONE:Africa/Cairo'
-        ];
-        for (var hour = CAL_FROM; hour <= CAL_TO; hour += every) {
-          /* أول موعد قادم لهذه الساعة: اليوم إن لم يمضِ، وإلا فغداً */
-          var first = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 0, 0);
-          while (first.getTime() <= now.getTime() + 60000) first.setDate(first.getDate() + 1);
-          out.push(
-            'BEGIN:VEVENT',
-            'UID:wird-' + every + 'h-' + hour + '@ahmed-sadaqah',
-            'DTSTAMP:' + stamp,
-            'DTSTART:' + calLocal(first),
-            'DURATION:PT10M',
-            'RRULE:FREQ=DAILY',
-            'SUMMARY:' + calEscape('ورد اليوم'),
-            'DESCRIPTION:' + calEscape('وردك من المصحف، صدقة جارية على روح أحمد السيد'),
-            'TRANSP:TRANSPARENT',
-            'BEGIN:VALARM',
-            'ACTION:DISPLAY',
-            'TRIGGER:PT0M',
-            'DESCRIPTION:' + calEscape('ورد اليوم'),
-            'END:VALARM',
-            'END:VEVENT'
-          );
-        }
-        out.push('END:VCALENDAR');
-        return out.join('\r\n') + '\r\n';
-      }
-      function calBlobUrl(every) {
-        var blob = new Blob([calIcs(every)], { type: 'text/calendar;charset=utf-8' });
-        return URL.createObjectURL(blob);
-      }
-      function calDownload(every) {
-        var url = calBlobUrl(every);
-        var a = h('a', { href: url, download: calFileName(every), style: 'display:none' });
-        document.body.append(a);
-        a.click();
-        setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 4000);
-        return url;
-      }
-
-      function wirdCalendarCard() {
-        var saved = parseInt(store.get(LS.wirdCal, 0), 10);
-        var every = CAL_CHOICES.indexOf(saved) === -1 ? 2 : saved;
-        var node = h('div', { class: 'card' });
-
-        function paintCal() {
-          node.textContent = '';
-          node.append(h('h2', { style: 'font-size:1.15rem' }, 'تذكير الورد في تقويمك'));
-          node.append(h('p', { class: 'muted small', style: 'margin:6px 0 0;line-height:1.9' },
-            'منبّه من تقويم جهازك نفسه: يعمل والتليفون مقفول، بلا تطبيق وبلا إشعارات من الموقع. من ٧ صباحاً إلى ١١ مساءً، ويتكرر كل يوم.'));
-
-          var chips = h('div', { class: 'wird-opts', style: 'display:grid;grid-template-columns:1fr 1fr;gap:8px' });
-          CAL_CHOICES.forEach(function (hh) {
-            var label = hh === 1 ? 'كل ساعة' : (hh === 2 ? 'كل ساعتين' : 'كل ' + ar(hh) + ' ساعات');
-            var b = h('button', { class: 'wird-opt' + (hh === every ? ' is-on' : ''), type: 'button' }, label);
-            b.addEventListener('click', function () {
-              every = hh;
-              store.set(LS.wirdCal, hh);
-              paintCal();
-            });
-            chips.append(b);
-          });
-          node.append(chips);
-
-          var note = h('p', { class: 'muted small', style: 'margin:10px 0 0;line-height:1.9' });
-          node.append(h('button', { class: 'btn btn-primary', type: 'button', style: 'width:100%', onclick: function () {
-            var url = calDownload(every);
-            note.textContent = '';
-            note.append('نُزّل الملف. افتحه من تنزيلات الجهاز واضغط «إضافة» في التقويم، فيظهر التذكير باسم «ورد اليوم». ');
-            note.append(h('a', { href: url, download: calFileName(every) }, 'إن لم يبدأ التنزيل، اضغط هنا'));
-          } }, 'أضف التذكير إلى التقويم'));
-          node.append(note);
-        }
-
-        paintCal();
-        return node;
-      }
-
       function paint() {
         node.textContent = '';
         var w = getWird();
@@ -3030,8 +2921,6 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
             ) : null
           ));
         }
-
-        node.append(wirdCalendarCard());
 
         node.append(h('div', { class: 'card' },
           h('div', { class: 'muted small', style: 'margin-bottom:6px' }, 'حسابك'),

@@ -356,8 +356,10 @@ main {
   white-space: nowrap;
   border-radius: 10px;
 }
+.pbtn.psave[hidden] { display: none; }
 .pbtn.psave.is-saved { border-color: var(--accent); color: var(--accent); }
 .pbtn.psave[disabled] { opacity: .65; }
+.pstore[hidden] { display: none; }
 .pstore {
   font-size: .74rem;
   color: var(--ink-soft);
@@ -1013,6 +1015,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         });
       } catch (e) {}
     }
+    emit();
   }
 
   function load(i, autoplay) {
@@ -3581,12 +3584,17 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     if (!pSave || !pStore) return;
     var currentUrl = null;
 
+    var storeSig = null;
     function paintStore() {
       if (!window.AudioStore || !window.AudioStore.supported()) { pStore.hidden = true; return; }
       var items = window.AudioStore.list();
+      var total = window.AudioStore.total();
+      var sig = items.length + ':' + total;
+      if (sig === storeSig) return;
+      storeSig = sig;
       pStore.hidden = !items.length;
       pStore.textContent = items.length
-        ? ('محفوظ دون اتصال: ' + fmtSize(window.AudioStore.total()) + ' — ' + ar(items.length) + (items.length === 1 ? ' سورة' : ' سور'))
+        ? ('محفوظ دون اتصال: ' + fmtSize(total) + ' — ' + ar(items.length) + (items.length === 1 ? ' سورة' : ' سور'))
         : '';
     }
 

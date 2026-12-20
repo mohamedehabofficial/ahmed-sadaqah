@@ -565,6 +565,36 @@ main {
 .juz-sub { font-size: .78rem; color: var(--ink-soft); }
 .juz-go { font-size: .8rem; color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
 
+/* ---------- الختمة المشتركة ---------- */
+.sk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.sk-counts { display: flex; gap: 16px; font-size: .82rem; color: var(--ink-soft); margin-top: 8px; }
+.sk-counts b { font-weight: 600; color: var(--ink); }
+.sk-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 14px 0 4px; }
+.sk-tile {
+  aspect-ratio: 1 / 1; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink-soft);
+  font: inherit; font-size: .92rem; padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.sk-tile[disabled] { cursor: default; }
+.sk-tile.is-taken { border-color: var(--gold); color: var(--gold); background: transparent; }
+.sk-tile.is-done { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.sk-tile.is-mine { box-shadow: inset 0 0 0 2px var(--accent); }
+.sk-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.sk-list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.sk-list .sk-who { flex: 1 1 auto; min-width: 0; }
+.sk-list .sk-name { font-family: var(--serif); }
+.sk-left { font-size: .76rem; color: var(--ink-soft); white-space: nowrap; }
+.sk-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.sk-note { font-size: .85rem; color: var(--ink-soft); }
+.sk-warn { font-size: .85rem; color: var(--danger); }
+.sk-name-form { display: flex; gap: 8px; margin-top: 12px; }
+.sk-name-form input {
+  flex: 1 1 auto; min-width: 0; font: inherit; padding: 9px 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+}
+.sk-name-form .btn { flex: 0 0 auto; white-space: nowrap; }
+
 /* ---------- الصور ---------- */
 .gallery { margin-top: 14px; }
 .shot { margin: 0 0 26px; }
@@ -1274,6 +1304,8 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     marks: 'sj.marks',
     theme: 'sj.theme',
     khatma: 'sj.khatma',
+    khatmaJamaa: 'sj.khatmaJamaa',
+    vid: 'sj.vid',
     wird: 'sj.wird',
     city: 'sj.city',
     coords: 'sj.coords',
@@ -1410,6 +1442,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
 
   views.home = function () {
     var radioRow = radioHomeRow();
+    var skRow = sharedKhatmaRow();
     var bookmark = store.get(LS.bookmark, null);
     var hasPlace = !!(bookmark && bookmark.surah && bookmark.ayah);
     var bmSurah = hasPlace && window.QURAN_DATA && window.QURAN_DATA.surahs[bookmark.surah - 1];
@@ -1438,6 +1471,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       linkRow({ href: '#/sheikhs', icon: 'mic', title: 'خطب ومرئيات', sub: 'للشيخ عثمان الخميس والشيخ مصطفى العدوي، وخطب مسموعة' }),
       linkRow({ href: '#/prayer', icon: 'clock', title: 'مواقيت الصلاة', sub: 'لموقعك أو لمدينتك' }),
       linkRow({ href: '#/khatma', icon: 'check', title: 'الختمة', sub: 'ختمة شخصية تُحفظ على جهازك' }),
+      skRow.node,
       linkRow({ href: '#/photos', icon: 'image', title: 'صور أحمد', sub: 'صوره وما شاركه من كلام' })
     );
 
@@ -1464,7 +1498,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       if (row) row.parentNode.remove();
     });
 
-    return { node: node, home: true, mount: radioRow.mount };
+    return { node: node, home: true, mount: function () { radioRow.mount(); skRow.mount(); } };
   };
 
   /* =========================================================
@@ -3631,9 +3665,8 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
 
       node.append(h('section', { class: 'card', style: 'margin-top:22px' },
         h('h2', { style: 'font-size:1.15rem' }, 'ختمة مشتركة'),
-        h('p', { class: 'muted small' }, 'لم تُفعَّل بعد. الختمة المشتركة تحتاج إلى قاعدة بيانات وحساب لكل مشارك حتى يعرف كل واحد ما قرأه الآخر، ويمكن أن يستمر أحدهم بعد انقطاع آخر.'),
-        h('p', { class: 'muted small' }, 'البنية محفوظة في الكود (SharedKhatma) وتنتظر هذه الإضافة.'),
-        h('button', { class: 'btn', type: 'button', disabled: true }, 'قريبًا إن شاء الله')
+        h('p', { class: 'muted small' }, 'ثلاثون جزءًا يتقاسمها من يفتح الصفحة: يأخذ أحدهم جزءًا ويعلّمه إذا قرأه، بلا حساب ولا تسجيل. وهي منفصلة عن ختمتك هذه، ولا تمسّ تقدّمك المحفوظ على جهازك.'),
+        h('a', { class: 'btn btn-primary', href: '#/khatma-jamaa', style: 'display:inline-block;text-decoration:none;margin-top:6px' }, 'افتح الختمة المشتركة')
       ));
     }
 
@@ -3641,6 +3674,358 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       paint();
       return { node: node, title: 'الختمة' };
     });
+  };
+
+  /* =========================================================
+     الختمة المشتركة — ثلاثون جزءًا يتقاسمها من يفتح الصفحة
+     ---------------------------------------------------------
+     لا حساب ولا كلمة سر. معرّف عشوائي يُحفظ على الجهاز، ورمز
+     حجز سرّي لكل جزء يعود من الخادم ويبقى على هذا الجهاز وحده.
+     ========================================================= */
+  var SK_API = 'https://ahmed-khatma.ahmedsadaqah.workers.dev';
+  var SK_TOTAL = 30;
+
+  function skVid() {
+    var v = store.get(LS.vid, null);
+    if (v && /^[A-Za-z0-9_-]{8,64}$/.test(v)) return v;
+    var bytes = new Uint8Array(16);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+    else for (var i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+    var out = '';
+    for (var j = 0; j < bytes.length; j++) out += ('0' + bytes[j].toString(16)).slice(-2);
+    store.set(LS.vid, out);
+    return out;
+  }
+
+  function skTokens() {
+    var m = store.get(LS.khatmaJamaa, null);
+    return (m && typeof m === 'object') ? m : {};
+  }
+  function skTokenFor(juz) { var m = skTokens(); return m[juz] || null; }
+  function skSetToken(juz, token) {
+    var m = skTokens();
+    if (token) m[juz] = token; else delete m[juz];
+    store.set(LS.khatmaJamaa, m);
+  }
+
+  function skRequest(path, body) {
+    var opts = { method: body ? 'POST' : 'GET', headers: {} };
+    if (body) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(SK_API + path, opts).then(function (r) {
+      return r.json().then(function (data) { data.status = r.status; return data; },
+        function () { return { ok: false, error: 'bad_response', status: r.status }; });
+    });
+  }
+
+  function skLeftText(ts) {
+    if (!ts) return '';
+    var ms = ts - Date.now();
+    if (ms <= 0) return '';
+    var hrs = Math.max(1, Math.round(ms / 3600000));
+    return 'يُترك بعد ' + ar(hrs) + ' ساعة';
+  }
+
+  function skErrorText(d) {
+    if (!d) return 'تعذّر الاتصال.';
+    if (d.error === 'taken') return d.name ? ('أخذه ' + d.name + ' قبلك.') : 'أخذه أحدٌ قبلك.';
+    if (d.error === 'busy') return 'معك جزء آخر الآن (الجزء ' + ar(d.juz) + ')؛ أتمّه أو اتركه أولًا.';
+    if (d.error === 'done') return 'هذا الجزء تمّت قراءته.';
+    if (d.error === 'not_yours') return 'هذا الجزء ليس محجوزًا على هذا الجهاز.';
+    if (d.error === 'rate') return 'محاولات كثيرة في وقت قصير؛ جرّب بعد قليل.';
+    if (d.error === 'free') return 'هذا الجزء صار حرًّا.';
+    if (d.error === 'not_complete') return 'الختمة لم تكتمل بعد.';
+    return 'تعذّر إتمام الطلب.';
+  }
+
+  function sharedKhatmaRow() {
+    var sub = h('span', { class: 'link-sub', text: 'ثلاثون جزءًا يقرأها من يفتح الصفحة' });
+    var row = h('li', null,
+      h('a', { class: 'link-row', href: '#/khatma-jamaa' },
+        h('span', { class: 'link-ico' }, icon('beads')),
+        h('span', { class: 'link-body' },
+          h('span', { class: 'link-title', text: 'الختمة المشتركة' }),
+          sub
+        ),
+        h('span', { class: 'link-arrow', 'aria-hidden': 'true' }, '‹')
+      )
+    );
+    return {
+      node: row,
+      mount: function () {
+        if (navigator.onLine === false) { sub.textContent = 'تحتاج اتصالًا بالإنترنت'; return; }
+        skRequest('/api/state?vid=' + encodeURIComponent(skVid())).then(function (d) {
+          if (!d || !d.ok) { sub.textContent = 'ثلاثون جزءًا يقرأها من يفتح الصفحة'; return; }
+          if (d.done >= d.total) sub.textContent = 'تمّت الختمة، الحمد لله';
+          else sub.textContent = ar(d.done) + ' من ' + ar(d.total) + ' جزء — تبقّى ' + ar(d.total - d.done);
+        }).catch(function () {
+          sub.textContent = 'ثلاثون جزءًا يقرأها من يفتح الصفحة';
+        });
+      }
+    };
+  }
+
+  views['khatma-jamaa'] = function () {
+    var node = h('div');
+    var state = null;
+    var loading = true;
+    var offline = false;
+    var notice = '';
+    var openJuz = null;
+    var busy = false;
+
+    function reload() {
+      loading = !state;
+      paint();
+      if (navigator.onLine === false) {
+        loading = false; offline = true; paint();
+        return Promise.resolve();
+      }
+      return skRequest('/api/state?vid=' + encodeURIComponent(skVid())).then(function (d) {
+        loading = false;
+        if (d && d.ok) { state = d; offline = false; }
+        else { offline = true; }
+        paint();
+      }).catch(function () {
+        loading = false; offline = true; paint();
+      });
+    }
+
+    function act(promise) {
+      if (busy) return;
+      busy = true;
+      notice = '';
+      paint();
+      promise.then(function (d) {
+        busy = false;
+        if (!d || !d.ok) { notice = skErrorText(d); paint(); return; }
+        reload();
+      }).catch(function () {
+        busy = false; notice = 'تعذّر الاتصال.'; paint();
+      });
+    }
+
+    function take(juz) {
+      act(skRequest('/api/claim', { juz: juz, vid: skVid() }).then(function (d) {
+        if (d && d.ok) { skSetToken(juz, d.token); openJuz = juz; }
+        return d;
+      }));
+    }
+
+    function saveName(juz, name) {
+      act(skRequest('/api/claim', { juz: juz, vid: skVid(), name: name }).then(function (d) {
+        if (d && d.ok) { skSetToken(juz, d.token); openJuz = juz; }
+        return d;
+      }));
+    }
+
+    function markDone(juz) {
+      var token = skTokenFor(juz);
+      if (!token) { notice = skErrorText({ error: 'not_yours' }); paint(); return; }
+      act(skRequest('/api/done', { juz: juz, token: token }).then(function (d) {
+        if (d && d.ok) { skSetToken(juz, null); openJuz = null; }
+        return d;
+      }));
+    }
+
+    function release(juz) {
+      var token = skTokenFor(juz);
+      if (!token) { notice = skErrorText({ error: 'not_yours' }); paint(); return; }
+      act(skRequest('/api/release', { juz: juz, token: token }).then(function (d) {
+        if (d && d.ok) { skSetToken(juz, null); openJuz = null; }
+        return d;
+      }));
+    }
+
+    function restart() {
+      if (!confirm('تبدأ ختمة جديدة؟ تُحفظ الختمة المكتملة في السجل، وتعود الأجزاء الثلاثون حرّة.')) return;
+      act(skRequest('/api/restart', {}).then(function (d) {
+        if (d && d.ok) { store.set(LS.khatmaJamaa, {}); state = null; openJuz = null; }
+        return d;
+      }));
+    }
+
+    function headerCard() {
+      var done = state ? state.done : 0;
+      var taken = state ? state.taken : 0;
+      var free = SK_TOTAL - done - taken;
+      var pct = Math.round((done / SK_TOTAL) * 100);
+      return h('div', { class: 'card' },
+        h('h2', { style: 'font-size:1.15rem' }, 'الختمة المشتركة'),
+        h('p', { class: 'muted small' }, 'ثلاثون جزءًا. من يفتح الصفحة يأخذ جزءًا، ويعلّمه إذا قرأه. لا حساب ولا تسجيل.'),
+        state ? h('div', { class: 'progress-wrap' },
+          h('div', { class: 'progress' }, h('span', { style: 'width:' + pct + '%' })),
+          h('div', { class: 'progress-text' },
+            h('span', null, ar(done) + ' من ' + ar(SK_TOTAL) + ' جزء'),
+            h('span', null, ar(pct) + '٪')
+          )
+        ) : null,
+        state ? h('div', { class: 'sk-counts' },
+          h('span', null, 'حرّ ', h('b', null, ar(free))),
+          h('span', null, 'قيد القراءة ', h('b', null, ar(taken))),
+          h('span', null, 'تمّ ', h('b', null, ar(done)))
+        ) : null,
+        notice ? h('p', { class: 'sk-warn', style: 'margin:12px 0 0' }, notice) : null
+      );
+    }
+
+    function grid() {
+      var wrap = h('div', { class: 'sk-grid' });
+      for (var j = 1; j <= SK_TOTAL; j++) {
+        (function (juz) {
+          var p = state ? state.parts[juz - 1] : { status: 'free', mine: false };
+          var mine = !!p.mine || !!skTokenFor(juz);
+          var cls = 'sk-tile';
+          if (p.status === 'done') cls += ' is-done';
+          else if (p.status === 'taken') cls += ' is-taken';
+          if (mine && p.status !== 'done') cls += ' is-mine';
+          var label = 'الجزء ' + ar(juz) + (p.status === 'done' ? ' — تمّ' : (p.status === 'taken' ? (p.name ? ' — ' + p.name : ' — قيد القراءة') : ' — حرّ'));
+          wrap.append(h('button', {
+            class: cls, type: 'button', 'aria-label': label, disabled: (!state || busy) ? true : null,
+            onclick: function () {
+              if (!state || busy) return;
+              if (p.status === 'free') { take(juz); return; }
+              if (p.status === 'taken' && mine) { openJuz = juz; paint(); return; }
+              if (p.status === 'taken' && !mine) { notice = skErrorText({ error: 'taken', name: p.name }); paint(); return; }
+              if (p.status === 'done') { notice = 'الجزء ' + ar(juz) + ' تمّت قراءته.'; paint(); }
+            }
+          }, ar(juz)));
+        })(j);
+      }
+      return wrap;
+    }
+
+    function myHeldJuz() {
+      if (!state) return null;
+      var held = state.parts.filter(function (p) {
+        return p.status === 'taken' && (p.mine || !!skTokenFor(p.juz));
+      });
+      return held.length ? held[0].juz : null;
+    }
+
+    function minePanel() {
+      if (!state) return null;
+      var juz = openJuz || myHeldJuz();
+      if (!juz) return null;
+      var p = state.parts[juz - 1];
+      if (!p || p.status !== 'taken' || !skTokenFor(juz)) return null;
+      var input = h('input', { type: 'text', maxlength: '24', placeholder: 'اسمك (اختياري)', 'aria-label': 'اسمك' });
+      if (p.name) input.value = p.name;
+      return h('div', { class: 'card', style: 'margin-top:14px' },
+        h('div', { class: 'sk-note' }, 'الجزء ' + ar(juz) + ' معك الآن. ' + (p.expires_at ? skLeftText(p.expires_at) + '، ثم يعود حرًّا.' : '')),
+        h('div', { class: 'sk-name-form' },
+          input,
+          h('button', { class: 'btn', type: 'button', onclick: function () { saveName(juz, input.value); } }, 'حفظ')
+        ),
+        h('div', { class: 'sk-actions' },
+          h('button', { class: 'btn btn-primary', type: 'button', onclick: function () { markDone(juz); } }, 'تمّت القراءة'),
+          h('button', { class: 'btn btn-ghost', type: 'button', onclick: function () { release(juz); } }, 'أتركه لغيري')
+        )
+      );
+    }
+
+    function takenList() {
+      if (!state) return null;
+      var mine = [];
+      var others = [];
+      state.parts.forEach(function (p) {
+        if (p.status !== 'taken') return;
+        if (p.mine || skTokenFor(p.juz)) mine.push(p); else others.push(p);
+      });
+      if (!mine.length && !others.length) return null;
+      var list = h('ul', { class: 'sk-list' });
+      mine.forEach(function (p) {
+        list.append(h('li', null,
+          h('span', { class: 'sk-who' },
+            h('span', { class: 'sk-name' }, 'الجزء ' + ar(p.juz)),
+            p.name ? h('span', { class: 'sk-note' }, ' — ' + p.name) : null,
+            h('span', { class: 'sk-note' }, ' (معك)')
+          ),
+          h('span', { class: 'sk-left' }, skLeftText(p.expires_at))
+        ));
+      });
+      others.forEach(function (p) {
+        list.append(h('li', null,
+          h('span', { class: 'sk-who' },
+            h('span', { class: 'sk-name' }, 'الجزء ' + ar(p.juz)),
+            h('span', { class: 'sk-note' }, ' — ' + (p.name || 'أحد المشاركين'))
+          ),
+          h('span', { class: 'sk-left' }, skLeftText(p.expires_at))
+        ));
+      });
+      return h('div', { class: 'card', style: 'margin-top:14px' },
+        h('h3', { style: 'font-size:1rem;margin:0 0 4px' }, 'قيد القراءة الآن'),
+        list
+      );
+    }
+
+    function doneList() {
+      if (!state) return null;
+      var done = state.parts.filter(function (p) { return p.status === 'done'; });
+      if (!done.length) return null;
+      var list = h('ul', { class: 'sk-list' });
+      done.forEach(function (p) {
+        list.append(h('li', null,
+          h('span', { class: 'sk-who' },
+            h('span', { class: 'sk-name' }, 'الجزء ' + ar(p.juz)),
+            p.name ? h('span', { class: 'sk-note' }, ' — ' + p.name) : null
+          ),
+          h('span', { class: 'sk-left' }, 'تمّ')
+        ));
+      });
+      return h('div', { class: 'card', style: 'margin-top:14px' },
+        h('h3', { style: 'font-size:1rem;margin:0 0 4px' }, 'تمّت قراءته'),
+        list
+      );
+    }
+
+    function completionCard() {
+      if (!state || state.done < state.total) return null;
+      return h('div', { class: 'card', style: 'margin-top:16px' },
+        h('h2', { style: 'font-size:1.15rem' }, 'تمّت الختمة، والحمد لله'),
+        h('p', { class: 'muted small' }, 'ثلاثون جزءًا قرأها من فتح هذه الصفحة.'),
+        h('p', { class: 'dua-item', style: 'margin:14px 0 6px' }, 'عن قتادة، قال: كان أنس بن مالك رضي الله عنه إذا ختم القرآن جمع أهله ودعا.'),
+        h('p', { class: 'dua-src' }, 'رواه ابن أبي داود بإسنادين صحيحين كما قال النووي، والدارمي (٢/٤٦٩)، وحلية الأولياء (٧/٢٦٠). نقله النووي في «التبيان في آداب حملة القرآن»، فصل في آداب الختم.'),
+        h('p', { style: 'margin:14px 0 0' }, 'اللهم اجعل ما قرأناه في ميزان حسناته، واجعلها صدقةً جارية له.'),
+        h('div', { class: 'sk-actions' },
+          h('button', { class: 'btn btn-ghost', type: 'button', onclick: restart }, 'ابدأ ختمة جديدة')
+        )
+      );
+    }
+
+    function offlineCard() {
+      return h('div', { class: 'card' },
+        h('h2', { style: 'font-size:1.15rem' }, 'الختمة المشتركة'),
+        h('p', { class: 'muted small' }, 'هذه الصفحة تحتاج اتصالًا بالإنترنت: الأجزاء تُقرأ من الخادم حتى يرى كل واحد ما أخذه غيره.'),
+        h('button', { class: 'btn', type: 'button', onclick: function () { reload(); } }, 'أعد المحاولة')
+      );
+    }
+
+    function paint() {
+      node.textContent = '';
+      if (offline && !state) { node.append(offlineCard()); return; }
+      node.append(headerCard());
+      if (loading && !state) {
+        node.append(h('div', { class: 'card', style: 'margin-top:14px' }, h('p', { class: 'muted small' }, 'جارٍ التحميل…')));
+        return;
+      }
+      if (state) {
+        node.append(h('div', { class: 'card', style: 'margin-top:14px' },
+          h('div', { class: 'sk-head' }, h('h3', { style: 'font-size:1rem;margin:0' }, 'الأجزاء')),
+          grid(),
+          h('p', { class: 'muted small', style: 'margin:10px 0 0' }, 'اضغط جزءًا حرًّا لتأخذه. الجزء المحجوز يعود حرًّا تلقائيًا إذا لم يُعلَّم خلال يوم.')
+        ));
+        append(node, minePanel());
+        append(node, takenList());
+        append(node, doneList());
+        append(node, completionCard());
+        if (offline) node.append(h('p', { class: 'muted small', style: 'margin-top:12px' }, 'تعذّر التحديث الآن؛ ما تراه من قبل ذلك.'));
+      }
+    }
+
+    return { node: node, title: 'الختمة المشتركة', mount: function () { reload(); } };
   };
 
   /* =========================================================
@@ -3687,22 +4072,6 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       return { node: node, title: 'صور أحمد' };
     });
   };
-
-  /* =========================================================
-     الختمة المشتركة — هيكل مقترح، غير مفعّل
-     ---------------------------------------------------------
-     يحتاج: قاعدة بيانات (Supabase أو Firebase) + حساب مستخدم،
-     ثم ربط الدوال التالية بواجهتها البرمجية.
-     ========================================================= */
-  /*
-  var SharedKhatma = {
-    create: function (title) {},        // ينشئ ختمة ويعيد رمز مشاركة
-    join: function (code) {},          // ينضم مشارك برمز
-    parts: function (khatmaId) {},     // يعيد الأجزاء ومن قرأ كل جزء
-    claim: function (khatmaId, juz) {},// يحجز جزءًا باسم المشارك
-    markRead: function (khatmaId, juz) {}
-  };
-  */
 
   /* =========================================================
      التشغيل

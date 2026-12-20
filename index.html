@@ -379,6 +379,18 @@ main {
 }
 .dl-btn.is-saved { border-color: var(--accent); color: var(--accent); }
 .dl-btn[disabled] { opacity: .65; cursor: default; }
+.radio-row { cursor: default; }
+.radio-row .radio-play { flex: 0 0 auto; }
+.radio-mini {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--sans, inherit); font-size: .66rem; font-weight: 400;
+  color: var(--ink-soft);
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 2px 7px; margin-inline-start: 8px; vertical-align: middle;
+}
+.radio-mini::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-soft); opacity: .45; }
+.radio-mini.is-on { color: var(--accent); border-color: var(--accent); }
+.radio-mini.is-on::before { background: var(--accent); opacity: 1; animation: radiopulse 1.6s ease-in-out infinite; }
 .radio-card { display: block; margin: 14px 0 4px; }
 .radio-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .radio-title { font-size: 1.05rem; font-weight: 600; }
@@ -392,7 +404,7 @@ main {
 .radio-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-soft); opacity: .45; }
 .radio-live.is-on { color: var(--accent); border-color: var(--accent); }
 .radio-live.is-on .radio-dot { background: var(--accent); opacity: 1; animation: radiopulse 1.6s ease-in-out infinite; }
-@keyframes radiopulse { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+@keyframes radiopulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .radio-btn { width: 100%; margin-top: 12px; }
 .radio-note { font-size: .78rem; color: var(--ink-soft); margin-top: 8px; line-height: 1.8; }
 .store-list { list-style: none; padding: 0; margin: 8px 0 0; }
@@ -1309,6 +1321,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
   function leave() {
     cleanups.forEach(function (fn) { try { fn(); } catch (e) {} });
     cleanups = [];
+    radioUIs = [];
   }
 
   function parseRoute() {
@@ -1396,6 +1409,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
   }
 
   views.home = function () {
+    var radioRow = radioHomeRow();
     var bookmark = store.get(LS.bookmark, null);
     var hasPlace = !!(bookmark && bookmark.surah && bookmark.ayah);
     var bmSurah = hasPlace && window.QURAN_DATA && window.QURAN_DATA.surahs[bookmark.surah - 1];
@@ -1416,6 +1430,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       quranRow,
       linkRow({ href: '#/wird', icon: 'check', title: 'الورد اليومي', sub: wirdHomeSub() }),
       linkRow({ href: '#/listen', icon: 'head', title: 'استمع', sub: 'تلاوات كاملة لعشرات القرّاء' }),
+      radioRow.node,
       linkRow({ href: '#/adhkar', icon: 'beads', title: 'الأذكار', sub: 'أذكار الصباح والمساء والنوم والمنزل وبعد الصلاة' }),
       linkRow({ href: '#/tasbih', icon: 'beads', title: 'المسبحة', sub: 'عدّ التسبيح والأذكار، ويُحفظ عدّك على جهازك' }),
       linkRow({ href: '#/duaa', icon: 'beads', title: 'الدعاء', sub: 'للميت، وللتوفيق والنجاح، ولتيسير الأمور — بنصّه ومرجعه' }),
@@ -1449,7 +1464,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       if (row) row.parentNode.remove();
     });
 
-    return { node: node, home: true };
+    return { node: node, home: true, mount: radioRow.mount };
   };
 
   /* =========================================================
@@ -2197,52 +2212,95 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
      لا يُحفظ ولا يُخزَّن، ويحتاج اتصالاً دائمًا.
      ========================================================= */
   var RADIO_URL = 'https://stream.radiojar.com/8s5u5tpdtwzuv';
-  var activeRadio = null;
+  var ICON_PLAY = 'M8 5v14l11-7z';
+  var ICON_PAUSE = 'M7 5h4v14H7zM13 5h4v14h-4z';
+  var radioUIs = [];
 
-  /* صوت واحد في الوقت نفسه: إذا بدأت تلاوة توقف البثّ، وإذا بدأ البثّ توقفت التلاوة */
-  Player.onChange(function (st) {
-    if (st && st.playing && activeRadio) activeRadio.pause();
-  });
+  /* كل ما يعرض حالة البثّ (صفّ الرئيسية وبطاقة «استمع») يُسجَّل هنا ويُعاد رسمه معًا */
+  function radioAddUI(paint) {
+    radioUIs.push(paint);
+    paint();
+  }
+  function radioPaintAll() {
+    radioUIs.slice().forEach(function (fn) { try { fn(); } catch (e) {} });
+  }
 
-  function radioCard() {
+  /* بثّ واحد للصفحة كلها: الرئيسية وقسم «استمع» يقرآن الحالة نفسها */
+  var radio = (function () {
     var audio = new Audio();
     audio.preload = 'none';
     var playing = false, loading = false;
 
-    var btn = h('button', { class: 'btn btn-primary radio-btn', type: 'button' }, 'استمع للبث');
-    var live = h('span', { class: 'radio-live' }, h('span', { class: 'radio-dot', 'aria-hidden': 'true' }), 'مباشر');
-    var note = h('div', { class: 'radio-note' });
+    function emitRadio() { radioPaintAll(); }
 
-    function paint() {
-      btn.textContent = playing ? 'إيقاف البث' : (loading ? 'جارٍ الاتصال…' : 'استمع للبث');
-      btn.disabled = loading;
-      live.classList.toggle('is-on', playing);
-      note.textContent = playing
-        ? 'يُبثّ الآن، ولا يُحفظ على جهازك.'
-        : 'يحتاج اتصالاً بالإنترنت، ولا يُحفظ على جهازك.';
-    }
-
-    audio.addEventListener('playing', function () { loading = false; playing = true; paint(); });
-    audio.addEventListener('pause', function () { playing = false; paint(); });
+    audio.addEventListener('playing', function () { loading = false; playing = true; emitRadio(); });
+    audio.addEventListener('pause', function () { playing = false; emitRadio(); });
     audio.addEventListener('error', function () {
       if (!audio.getAttribute('src')) return;
-      loading = false; playing = false; paint();
+      loading = false; playing = false; emitRadio();
       toast('تعذّر الاتصال بالبثّ — تحقّق من الإنترنت');
     });
 
-    btn.addEventListener('click', function () {
-      if (playing) { audio.pause(); return; }
-      if (navigator.onLine === false) { toast('البثّ يحتاج اتصالاً بالإنترنت'); return; }
-      try { if (window.Player && window.Player.audio) window.Player.audio.pause(); } catch (e) {}
-      loading = true;
-      paint();
-      if (!audio.getAttribute('src')) audio.src = RADIO_URL;
-      var p = audio.play();
-      if (p && p.catch) p.catch(function () {
-        loading = false; playing = false; paint();
-        toast('تعذّر بدء البثّ');
-      });
-    });
+    return {
+      isPlaying: function () { return playing; },
+      isLoading: function () { return loading; },
+      toggle: function () {
+        if (playing) { audio.pause(); return; }
+        if (navigator.onLine === false) { toast('البثّ يحتاج اتصالاً بالإنترنت'); return; }
+        try { if (window.Player && window.Player.audio) window.Player.audio.pause(); } catch (e) {}
+        loading = true;
+        emitRadio();
+        if (!audio.getAttribute('src')) audio.src = RADIO_URL;
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () {
+          loading = false; playing = false; emitRadio();
+          toast('تعذّر بدء البثّ');
+        });
+      },
+      pause: function () { if (playing || loading) audio.pause(); }
+    };
+  })();
+
+  /* صوت واحد في الوقت نفسه: إذا بدأت تلاوة توقف البثّ، وإذا بدأ البثّ توقفت التلاوة */
+  Player.onChange(function (st) {
+    if (st && st.playing) radio.pause();
+  });
+
+  /* صفّ الرئيسية: التشغيل من الصفحة الأولى دون فتح أي قسم */
+  function radioHomeRow() {
+    var btn = h('button', { class: 'play-btn radio-play', type: 'button', 'aria-label': 'تشغيل البثّ' }, icon('play'));
+    var mark = h('span', { class: 'radio-mini' }, 'مباشر');
+    var sub = h('span', { class: 'link-sub', text: 'بثّ مباشر من القاهرة' });
+    var row = h('li', null,
+      h('div', { class: 'link-row radio-row' },
+        h('span', { class: 'link-ico' }, icon('mic')),
+        h('span', { class: 'link-body' },
+          h('span', { class: 'link-title' }, 'إذاعة القرآن الكريم', mark),
+          sub
+        ),
+        btn
+      )
+    );
+
+    btn.addEventListener('click', function () { radio.toggle(); });
+
+    function paint() {
+      var on = radio.isPlaying();
+      btn.classList.toggle('is-playing', on);
+      btn.setAttribute('aria-label', on ? 'إيقاف البثّ' : 'تشغيل البثّ');
+      var path = btn.querySelector('svg path');
+      if (path) path.setAttribute('d', on ? ICON_PAUSE : ICON_PLAY);
+      mark.classList.toggle('is-on', on);
+      sub.textContent = on ? 'يُبثّ الآن' : (radio.isLoading() ? 'جارٍ الاتصال…' : 'بثّ مباشر من القاهرة');
+    }
+    return { node: row, mount: function () { radioAddUI(paint); } };
+  }
+
+  /* بطاقة قسم «استمع» — تقرأ الحالة نفسها وتتحكّم فيها */
+  function radioCard() {
+    var btn = h('button', { class: 'btn btn-primary radio-btn', type: 'button' }, 'استمع للبث');
+    var live = h('span', { class: 'radio-live' }, h('span', { class: 'radio-dot', 'aria-hidden': 'true' }), 'مباشر');
+    var note = h('div', { class: 'radio-note' });
 
     var card = h('div', { class: 'card radio-card' },
       h('div', { class: 'radio-head' },
@@ -2256,13 +2314,16 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       note
     );
 
-    paint();
-    activeRadio = {
-      node: card,
-      pause: function () { if (playing || loading) audio.pause(); },
-      isPlaying: function () { return playing; }
-    };
-    return activeRadio;
+    btn.addEventListener('click', function () { radio.toggle(); });
+
+    function paint() {
+      var on = radio.isPlaying();
+      btn.textContent = on ? 'إيقاف البث' : (radio.isLoading() ? 'جارٍ الاتصال…' : 'استمع للبث');
+      btn.disabled = radio.isLoading();
+      live.classList.toggle('is-on', on);
+      note.textContent = on ? 'يُبثّ الآن من القاهرة.' : 'يحتاج اتصالاً بالإنترنت.';
+    }
+    return { node: card, mount: function () { radioAddUI(paint); } };
   }
 
   /* =========================================================
@@ -2420,18 +2481,16 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       var input = h('input', { type: 'search', placeholder: 'ابحث عن قارئ', 'aria-label': 'ابحث عن قارئ' });
       input.addEventListener('input', function () { draw(input.value); });
 
-      var radio = radioCard();
-      onLeave(function () { radio.pause(); });
-
+      var radioBox = radioCard();
       var node = h('div', null,
-        radio.node,
+        radioBox.node,
         h('p', { class: 'muted small', style: 'margin:14px 0 0' }, 'المصاحف الكاملة المتاحة: ' + ar(data.reciters.length) + ' قارئًا'),
         storageCard(),
         h('div', { class: 'search' }, input),
         list
       );
       draw('');
-      return { node: node, title: 'استمع' };
+      return { node: node, title: 'استمع', mount: radioBox.mount };
     });
   };
 

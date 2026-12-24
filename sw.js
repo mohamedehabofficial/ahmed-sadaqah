@@ -1,5 +1,5 @@
 /* عامل الخدمة: يعمل الموقع دون اتصال بعد أول زيارة. آمن لأي استضافة ثابتة. */
-var CACHE = 'ahmed-sadaqah-flat-v36';
+var CACHE = 'ahmed-sadaqah-flat-v37';
 var CORE = [
   './index.html',
   './manifest.webmanifest',
@@ -52,7 +52,8 @@ self.addEventListener('activate', function (event) {
     caches.keys().then(function (keys) {
       /* كاش التلاوات المحفوظة (sj-audio-v1) يبقى كما هو: هو اختيار صاحب الجهاز */
       return Promise.all(keys.filter(function (k) {
-        return k !== CACHE && k !== 'sj-audio-v1';
+        /* كاش التلاوات المحفوظة وكاش صفحات المصحف يبقيان */
+        return k !== CACHE && k !== 'sj-audio-v1' && k !== 'sj-mushaf-v1';
       }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );

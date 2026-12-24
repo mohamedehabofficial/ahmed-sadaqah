@@ -3516,26 +3516,19 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
   var mzFilling = false;
   var mzQuotaOut = false;
 
-  /* التعبئة الجماعية تنتظر شبكة غير محدودة؛ وما يفتحه هو يُحفظ دائمًا */
-  function mzUnmetered() {
+  /* التعبئة الجماعية لا تبدأ إلا إذا عرفنا يقينًا أن الشبكة واي فاي أو إيثرنت،
+     وأن المستخدم لم يطلب توفير البيانات. أي شك يعني: لا تعبئة.
+     وما يفتحه هو يُحفظ دائمًا، على أي شبكة. */
+  function mzCanBulk() {
     var c = null;
-    try { c = navigator.connection || navigator.mozConnection || navigator.webkitConnection; } catch (e) {}
-    if (!c) return true;
-    if (c.saveData) return false;
-    if (c.type === 'wifi' || c.type === 'ethernet') return true;
-    if (c.type === 'cellular') return false;
-    var t = c.effectiveType || '4g';
-    return t === '4g' || t === '5g';
+    try { c = navigator.connection || navigator.mozConnection || navigator.webkitConnection; } catch (e) { return false; }
+    if (!c) return false;
+    if (c.saveData === true) return false;
+    var t = c.type;
+    return t === 'wifi' || t === 'ethernet';
   }
 
   function mzBudget() {
-    var c = null;
-    try { c = navigator.connection || navigator.mozConnection || navigator.webkitConnection; } catch (e) {}
-    var t = (c && c.effectiveType) || '4g';
-    if (c && c.saveData) return { gap: 9000, batch: 1 };
-    if (t === 'slow-2g' || t === '2g') return { gap: 7000, batch: 1 };
-    if (t === '3g') return { gap: 3000, batch: 1 };
-    if (c && c.type === 'cellular') return { gap: 2000, batch: 2 };
     return { gap: 900, batch: 3 };
   }
 
@@ -3565,7 +3558,7 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     function step() {
       if (!mzFilling || mzQuotaOut) { mzFilling = false; return; }
       if (document.hidden) { setTimeout(step, 6000); return; }
-      if (!mzUnmetered()) { setTimeout(step, 30000); return; }
+      if (!mzCanBulk()) { setTimeout(step, 30000); return; }
       var page = nextPage();
       if (!page) { mzFilling = false; return; }
       if ((st.bytes || 0) > 150 * 1048576) { mzFilling = false; return; }

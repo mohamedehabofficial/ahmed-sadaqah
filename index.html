@@ -777,6 +777,22 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 .wird-stat span { font-size: .76rem; color: var(--ink-soft); }
 
 /* المصحف صفحة صفحة — يُفتح من الورد */
+/* ---------- صور صفحات المصحف ---------- */
+.mz-shot { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
+.mz-shot.is-dark { background: #0d0f12; }
+.mz-img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+.mz-ph { padding: 46px 14px; text-align: center; color: var(--ink-soft); font-size: .9rem; }
+.mz-ph.is-fail { color: var(--danger); }
+.mz-ph button { margin-top: 10px; }
+.mz-zoom { position: fixed; inset: 0; z-index: 90; background: rgba(10, 12, 11, .95); overflow: auto; -webkit-overflow-scrolling: touch; }
+.mz-zoom img { display: block; width: 220%; max-width: none; background: #fff; }
+.mz-zoom.is-dark img { background: #0d0f12; }
+.mz-zoom-close { position: fixed; top: 12px; left: 12px; z-index: 91; width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255,255,255,.94); color: #111; font-size: 1.15rem; cursor: pointer; }
+.mz-dl { margin: 10px 0 4px; }
+.mz-dl-note { font-size: .82rem; color: var(--ink-soft); }
+.mz-dl-bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 8px; }
+.mz-dl-bar > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s ease; }
+
 .mz-wrap { padding-bottom: 96px; }
 .mz-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: .82rem; }
 .mz-strip-txt { flex: 1 1 auto; }
@@ -3447,6 +3463,215 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
   var MUSHAF_N = 604;
   function needMushaf() { return window.MUSHAF_PAGES ? Promise.resolve() : loadScript('mushaf-data.js'); }
 
+  /* ---------------------------------------------------------
+     صور صفحات المصحف المدني (مجمع الملك فهد، ٦٠٤ صفحات)
+     تُجلب عند الحاجة فقط، وتُحفظ في الكاش بعد أول قراءة.
+     --------------------------------------------------------- */
+  var MZ_CACHE = 'sj-mushaf-v1';
+  var MZ_HOSTS = [
+    'https://cdn.jsdelivr.net/gh/SakinaDevGroup/mushaf-madani-cdn@main',
+    'https://raw.githubusercontent.com/SakinaDevGroup/mushaf-madani-cdn/main'
+  ];
+  function mzDark() {
+    var th = document.documentElement.getAttribute('data-theme');
+    if (th === 'dark') return true;
+    if (th === 'sepia') return false;
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { return false; }
+  }
+  function mzUrl(page, host) {
+    return MZ_HOSTS[host || 0] + '/' + (mzDark() ? 'dark' : 'light') + '/p' + page + '.png';
+  }
+  function mzCacheOpen() {
+    if (!('caches' in window)) return Promise.resolve(null);
+    return caches.open(MZ_CACHE).catch(function () { return null; });
+  }
+  function mzCached(page) {
+    return mzCacheOpen().then(function (c) {
+      if (!c) return null;
+      return c.match(mzUrl(page, 0)).then(function (hit) {
+        return hit || c.match(mzUrl(page, 1));
+      }).then(function (hit) { return hit ? hit.blob() : null; }).catch(function () { return null; });
+    });
+  }
+  function mzFetch(page) {
+    function one(host) {
+      return fetch(mzUrl(page, host), { mode: 'cors', credentials: 'omit' }).then(function (r) {
+        if (!r.ok) throw new Error('bad');
+        return r;
+      });
+    }
+    return one(0).catch(function () { return one(1); }).then(function (r) {
+      var copy = r.clone();
+      return mzCacheOpen().then(function (c) {
+        if (!c) return null;
+        return c.put(mzUrl(page, 0), copy).catch(function () {});
+      }).then(function () { return r.blob(); });
+    });
+  }
+  function mzIsCached(page) { return mzCached(page).then(function (b) { return !!b; }); }
+
+  function mzZoom(blobUrl, dark) {
+    var img = h('img', { src: blobUrl, alt: 'صفحة المصحف مكبّرة' });
+    var close = h('button', { class: 'mz-zoom-close', type: 'button', 'aria-label': 'إغلاق' }, '\u00d7');
+    var wrap = h('div', { class: 'mz-zoom' + (dark ? ' is-dark' : '') }, img, close);
+    function shut() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+    close.addEventListener('click', shut);
+    document.body.append(wrap);
+    /* يبدأ التكبير عند أول نص الصفحة لا عند هامشها العلوي */
+    requestAnimationFrame(function () { wrap.scrollTop = Math.round(wrap.scrollHeight * 0.16); });
+  }
+
+  /* عنصر صورة صفحة واحدة، مع بديل نصّي إن تعذّر التحميل */
+  function mzPageNode(page, onFail) {
+    var dark = mzDark();
+    var shot = h('div', { class: 'mz-shot' + (dark ? ' is-dark' : '') });
+    var ph = h('div', { class: 'mz-ph' }, 'صفحة ' + ar(page) + ' — جارٍ التحميل…');
+    shot.append(ph);
+    var shown = null;
+
+    function paint(blob) {
+      if (shown) URL.revokeObjectURL(shown);
+      shown = URL.createObjectURL(blob);
+      var img = h('img', { class: 'mz-img', src: shown, alt: 'صفحة ' + ar(page) + ' من المصحف المدني', decoding: 'async' });
+      img.addEventListener('click', function () { mzZoom(shown, dark); });
+      img.addEventListener('load', function () {
+        if (ph.parentNode) ph.parentNode.removeChild(ph);
+        if (!img.parentNode) shot.append(img);
+      });
+      img.addEventListener('error', function () { fail(); });
+      if (!img.parentNode) shot.append(img);
+    }
+    function fail() {
+      ph.className = 'mz-ph is-fail';
+      ph.textContent = 'تعذّر تحميل صورة الصفحة.';
+      if (typeof onFail === 'function') onFail(shot);
+    }
+
+    mzCached(page).then(function (b) {
+      if (b) { paint(b); return; }
+      mzFetch(page).then(paint, fail);
+    }).catch(function () { mzFetch(page).then(paint, fail); });
+
+    return shot;
+  }
+
+  /* تحميل جزء كامل (صفحاته) للقراءة دون اتصال */
+  function mzJuzPages(juz) {
+    var st = skJuzStart(juz);
+    var nx = skJuzStart(juz + 1);
+    if (!st) return null;
+    var from = skPageFor(st.surah, st.ayah);
+    var to = nx ? skPageFor(nx.surah, nx.ayah) - 1 : MUSHAF_N;
+    if (!from) return null;
+    return { from: from, to: Math.min(MUSHAF_N, Math.max(from, to)) };
+  }
+
+  function mzDownloadJuz(juz, onProgress) {
+    var range = mzJuzPages(juz);
+    if (!range) return Promise.resolve(false);
+    var pages = [];
+    for (var p = range.from; p <= range.to; p++) pages.push(p);
+    var done = 0;
+    var i = 0;
+    function next() {
+      if (i >= pages.length) return Promise.resolve(true);
+      var page = pages[i++];
+      return mzIsCached(page).then(function (has) {
+        if (has) return null;
+        return mzFetch(page).then(function () { return null; }, function () { throw new Error('fail'); });
+      }).then(function () {
+        done++;
+        if (onProgress) onProgress(done, pages.length);
+        return next();
+      });
+    }
+    var workers = [next(), next(), next()];
+    return Promise.all(workers).then(function () { return true; }).catch(function () { return false; });
+  }
+
+  function mzJuzForPage(page) {
+    for (var j = 1; j <= 30; j++) {
+      var r = mzJuzPages(j);
+      if (r && page >= r.from && page <= r.to) return j;
+    }
+    return null;
+  }
+
+  function mzCachedCount(range) {
+    var pages = [];
+    for (var p = range.from; p <= range.to; p++) pages.push(p);
+    return Promise.all(pages.map(function (pg) { return mzIsCached(pg); })).then(function (list) {
+      return list.filter(Boolean).length;
+    });
+  }
+
+  function mzDropJuz(range) {
+    return mzCacheOpen().then(function (c) {
+      if (!c) return false;
+      var jobs = [];
+      for (var p = range.from; p <= range.to; p++) {
+        jobs.push(c.delete(mzUrl(p, 0)).catch(function () {}));
+        jobs.push(c.delete(mzUrl(p, 1)).catch(function () {}));
+      }
+      return Promise.all(jobs).then(function () { return true; });
+    });
+  }
+
+  function mzJuzRow(page) {
+    var juz = mzJuzForPage(page);
+    if (!juz) return null;
+    var range = mzJuzPages(juz);
+    if (!range) return null;
+    var total = range.to - range.from + 1;
+    var btn = h('button', { class: 'btn', type: 'button' }, 'حمّل الجزء ' + ar(juz));
+    var note = h('span', { class: 'mz-dl-note' }, '');
+    var bar = h('div', { class: 'mz-dl-bar' }, h('span', null));
+    var row = h('div', { class: 'mz-dl' }, btn, note, bar);
+    var busy = false;
+
+    function setBar(n, of) {
+      bar.firstChild.style.width = of ? Math.round((n / of) * 100) + '%' : '0%';
+      bar.hidden = !of;
+    }
+    function refresh() {
+      mzCachedCount(range).then(function (n) {
+        if (busy) return;
+        if (n >= total) {
+          btn.textContent = 'الجزء ' + ar(juz) + ' محفوظ ✓ (احذفه)';
+          note.textContent = ar(total) + ' صفحة محفوظة على الجهاز';
+          setBar(0, 0);
+        } else {
+          btn.textContent = 'حمّل الجزء ' + ar(juz);
+          note.textContent = n ? (ar(n) + ' من ' + ar(total) + ' صفحة محفوظة') : (ar(total) + ' صفحة تُحفظ للقراءة دون اتصال');
+          setBar(0, 0);
+        }
+        btn.disabled = false;
+      });
+    }
+
+    btn.addEventListener('click', function () {
+      if (busy) return;
+      busy = true;
+      btn.disabled = true;
+      mzCachedCount(range).then(function (n) {
+        if (n >= total) {
+          mzDropJuz(range).then(function () { busy = false; refresh(); });
+          return;
+        }
+        note.textContent = 'جارٍ التحميل…';
+        setBar(0, total);
+        mzDownloadJuz(juz, function (done, of) { setBar(done, of); }).then(function (ok) {
+          busy = false;
+          if (!ok) { note.textContent = 'تعذّر تحميل بعض الصفحات.'; btn.disabled = false; return; }
+          refresh();
+        });
+      });
+    });
+
+    refresh();
+    return row;
+  }
+
   views.mushaf = function (r) {
     var page = parseInt(r.a, 10) || 1;
     page = Math.min(MUSHAF_N, Math.max(1, page));
@@ -3474,24 +3699,35 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       var foot = h('div', { class: 'mz-foot' }, h('span', { class: 'mz-pn' }, 'صفحة ' + ar(page)));
       var pageEl = h('div', { class: 'mz-page' }, body, foot);
 
-      String(window.MUSHAF_PAGES[page - 1] || '').split('\n').forEach(function (ln) {
-        if (!ln) return;
-        if (ln.charAt(0) === '#') {
-          body.append(h('div', { class: 'mz-head' }, 'سورة ' + surahName(parseInt(ln.slice(1), 10))));
-          return;
-        }
-        if (ln.charAt(0) === '*') {
-          body.append(h('div', { class: 'mz-line mz-center mz-bas' }, window.QURAN_DATA.basmala));
-          return;
-        }
-        var words = ln.split(' ');
-        var line = h('div', { class: 'mz-line' + (words.length <= 3 ? ' mz-center' : '') });
-        words.forEach(function (t, i) {
-          if (/^[٠-٩]+$/.test(t)) { line.append(h('span', { class: 'mz-num' }, t)); return; }
-          line.append(document.createTextNode((i ? ' ' : '') + t));
+      function textPage() {
+        body.textContent = '';
+        body.classList.add('is-text');
+        String(window.MUSHAF_PAGES[page - 1] || '').split('\n').forEach(function (ln) {
+          if (!ln) return;
+          if (ln.charAt(0) === '#') {
+            body.append(h('div', { class: 'mz-head' }, 'سورة ' + surahName(parseInt(ln.slice(1), 10))));
+            return;
+          }
+          if (ln.charAt(0) === '*') {
+            body.append(h('div', { class: 'mz-line mz-center mz-bas' }, window.QURAN_DATA.basmala));
+            return;
+          }
+          var words = ln.split(' ');
+          var line = h('div', { class: 'mz-line' + (words.length <= 3 ? ' mz-center' : '') });
+          words.forEach(function (t, i) {
+            if (/^[٠-٩]+$/.test(t)) { line.append(h('span', { class: 'mz-num' }, t)); return; }
+            line.append(document.createTextNode((i ? ' ' : '') + t));
+          });
+          body.append(line);
         });
-        body.append(line);
-      });
+      }
+
+      body.append(mzPageNode(page, function (shot) {
+        /* بديل عند تعذّر الصورة: النص المحفوظ في الجهاز */
+        var btn = h('button', { class: 'btn btn-ghost', type: 'button' }, 'اعرض النص');
+        btn.addEventListener('click', function () { shot.remove(); textPage(); fit(); });
+        shot.append(btn);
+      }));
 
       var st = pageStart(page), en = pageEnd(page);
       var top = h('div', { class: 'mz-top' },
@@ -3573,11 +3809,13 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         h('button', { class: 'mz-btn', type: 'button', disabled: page >= MUSHAF_N, onclick: function () { go(page + 1); } }, 'التالية')
       );
 
-      node.append(strip, top, pageEl, jumpBox, nav);
+      var dlRow = mzJuzRow(page);
+      node.append(strip, top, pageEl, dlRow, jumpBox, nav);
 
       /* ملاءمة الصفحة: السطر كما في المطبوع لا يلتفّ، فنصغّر الخط حتى يدخل عرضاً،
          ثم نوسّع تباعد السطور حتى تمتلئ الصفحة كما في المطبوع */
       function fit() {
+        if (!body.classList.contains('is-text')) return;
         var navH = nav.offsetHeight || 0;
         var topY = pageEl.getBoundingClientRect().top;
         var avail = window.innerHeight - topY - navH - 46;

@@ -1,5 +1,5 @@
 /* عامل الخدمة: يعمل الموقع دون اتصال بعد أول زيارة. آمن لأي استضافة ثابتة. */
-var CACHE = 'ahmed-sadaqah-flat-v34';
+var CACHE = 'ahmed-sadaqah-flat-v35';
 var CORE = [
   './index.html',
   './manifest.webmanifest',

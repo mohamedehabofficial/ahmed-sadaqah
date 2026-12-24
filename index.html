@@ -788,10 +788,6 @@ body.has-player .ascroll { bottom: calc(112px + env(safe-area-inset-bottom)); }
 .mz-zoom img { display: block; width: 220%; max-width: none; background: #fff; }
 .mz-zoom.is-dark img { background: #0d0f12; }
 .mz-zoom-close { position: fixed; top: 12px; left: 12px; z-index: 91; width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255,255,255,.94); color: #111; font-size: 1.15rem; cursor: pointer; }
-.mz-dl { margin: 10px 0 4px; }
-.mz-dl-note { font-size: .82rem; color: var(--ink-soft); }
-.mz-dl-bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 8px; }
-.mz-dl-bar > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s ease; }
 
 .mz-wrap { padding-bottom: 96px; }
 .mz-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); font-size: .82rem; }
@@ -3504,11 +3500,92 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       var copy = r.clone();
       return mzCacheOpen().then(function (c) {
         if (!c) return null;
-        return c.put(mzUrl(page, 0), copy).catch(function () {});
+        return c.put(mzUrl(page, 0), copy).catch(function (e) {
+          if (e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e && e.message)))) mzQuotaOut = true;
+        });
       }).then(function () { return r.blob(); });
     });
   }
   function mzIsCached(page) { return mzCached(page).then(function (b) { return !!b; }); }
+
+  /* ---------------------------------------------------------
+     تعبئة هادئة في الخلفية: تُحفظ بقية الصفحات على الجهاز
+     ببطء وفي وقت الفراغ، حتى يفتح المصحف دون اتصال.
+     --------------------------------------------------------- */
+  var MZ_FILL = 'sj.mzFill';
+  var mzFilling = false;
+  var mzQuotaOut = false;
+
+  /* التعبئة الجماعية تنتظر شبكة غير محدودة؛ وما يفتحه هو يُحفظ دائمًا */
+  function mzUnmetered() {
+    var c = null;
+    try { c = navigator.connection || navigator.mozConnection || navigator.webkitConnection; } catch (e) {}
+    if (!c) return true;
+    if (c.saveData) return false;
+    if (c.type === 'wifi' || c.type === 'ethernet') return true;
+    if (c.type === 'cellular') return false;
+    var t = c.effectiveType || '4g';
+    return t === '4g' || t === '5g';
+  }
+
+  function mzBudget() {
+    var c = null;
+    try { c = navigator.connection || navigator.mozConnection || navigator.webkitConnection; } catch (e) {}
+    var t = (c && c.effectiveType) || '4g';
+    if (c && c.saveData) return { gap: 9000, batch: 1 };
+    if (t === 'slow-2g' || t === '2g') return { gap: 7000, batch: 1 };
+    if (t === '3g') return { gap: 3000, batch: 1 };
+    if (c && c.type === 'cellular') return { gap: 2000, batch: 2 };
+    return { gap: 900, batch: 3 };
+  }
+
+  function mzFillState() {
+    var st = store.get(MZ_FILL, null);
+    if (!st || typeof st.next !== 'number' || st.next < 1) st = { next: 1 };
+    return st;
+  }
+
+  function mzStartFill(startPage) {
+    if (mzFilling || mzQuotaOut) return;
+    mzFilling = true;
+    var b = mzBudget();
+    var st = mzFillState();
+    var first = [];
+    if (startPage) {
+      [startPage, startPage + 1, startPage - 1, startPage + 2].forEach(function (p) {
+        if (p >= 1 && p <= MUSHAF_N && first.indexOf(p) < 0) first.push(p);
+      });
+    }
+    var n = 0;
+    function nextPage() {
+      if (first.length) return first.shift();
+      if (st.next > MUSHAF_N) return null;
+      return st.next++;
+    }
+    function step() {
+      if (!mzFilling || mzQuotaOut) { mzFilling = false; return; }
+      if (document.hidden) { setTimeout(step, 6000); return; }
+      if (!mzUnmetered()) { setTimeout(step, 30000); return; }
+      var page = nextPage();
+      if (!page) { mzFilling = false; return; }
+      if ((st.bytes || 0) > 150 * 1048576) { mzFilling = false; return; }
+      mzIsCached(page).then(function (has) {
+        if (has) return null;
+        return mzFetch(page);
+      }).then(function (blob) {
+        if (blob && blob.size) st.bytes = (st.bytes || 0) + blob.size;
+        n++;
+        store.set(MZ_FILL, st);
+        setTimeout(step, (n % b.batch === 0) ? b.gap : Math.min(b.gap, 500));
+      }).catch(function () {
+        if (mzQuotaOut) { mzFilling = false; return; }
+        st.next = page;
+        store.set(MZ_FILL, st);
+        setTimeout(step, 20000);
+      });
+    }
+    step();
+  }
 
   function mzZoom(blobUrl, dark) {
     var img = h('img', { src: blobUrl, alt: 'صفحة المصحف مكبّرة' });
@@ -3542,9 +3619,8 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       if (!img.parentNode) shot.append(img);
     }
     function fail() {
-      ph.className = 'mz-ph is-fail';
-      ph.textContent = 'تعذّر تحميل صورة الصفحة.';
-      if (typeof onFail === 'function') onFail(shot);
+      if (typeof onFail === 'function') { onFail(shot); return; }
+      ph.textContent = '';
     }
 
     mzCached(page).then(function (b) {
@@ -3555,122 +3631,6 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
     return shot;
   }
 
-  /* تحميل جزء كامل (صفحاته) للقراءة دون اتصال */
-  function mzJuzPages(juz) {
-    var st = skJuzStart(juz);
-    var nx = skJuzStart(juz + 1);
-    if (!st) return null;
-    var from = skPageFor(st.surah, st.ayah);
-    var to = nx ? skPageFor(nx.surah, nx.ayah) - 1 : MUSHAF_N;
-    if (!from) return null;
-    return { from: from, to: Math.min(MUSHAF_N, Math.max(from, to)) };
-  }
-
-  function mzDownloadJuz(juz, onProgress) {
-    var range = mzJuzPages(juz);
-    if (!range) return Promise.resolve(false);
-    var pages = [];
-    for (var p = range.from; p <= range.to; p++) pages.push(p);
-    var done = 0;
-    var i = 0;
-    function next() {
-      if (i >= pages.length) return Promise.resolve(true);
-      var page = pages[i++];
-      return mzIsCached(page).then(function (has) {
-        if (has) return null;
-        return mzFetch(page).then(function () { return null; }, function () { throw new Error('fail'); });
-      }).then(function () {
-        done++;
-        if (onProgress) onProgress(done, pages.length);
-        return next();
-      });
-    }
-    var workers = [next(), next(), next()];
-    return Promise.all(workers).then(function () { return true; }).catch(function () { return false; });
-  }
-
-  function mzJuzForPage(page) {
-    for (var j = 1; j <= 30; j++) {
-      var r = mzJuzPages(j);
-      if (r && page >= r.from && page <= r.to) return j;
-    }
-    return null;
-  }
-
-  function mzCachedCount(range) {
-    var pages = [];
-    for (var p = range.from; p <= range.to; p++) pages.push(p);
-    return Promise.all(pages.map(function (pg) { return mzIsCached(pg); })).then(function (list) {
-      return list.filter(Boolean).length;
-    });
-  }
-
-  function mzDropJuz(range) {
-    return mzCacheOpen().then(function (c) {
-      if (!c) return false;
-      var jobs = [];
-      for (var p = range.from; p <= range.to; p++) {
-        jobs.push(c.delete(mzUrl(p, 0)).catch(function () {}));
-        jobs.push(c.delete(mzUrl(p, 1)).catch(function () {}));
-      }
-      return Promise.all(jobs).then(function () { return true; });
-    });
-  }
-
-  function mzJuzRow(page) {
-    var juz = mzJuzForPage(page);
-    if (!juz) return null;
-    var range = mzJuzPages(juz);
-    if (!range) return null;
-    var total = range.to - range.from + 1;
-    var btn = h('button', { class: 'btn', type: 'button' }, 'حمّل الجزء ' + ar(juz));
-    var note = h('span', { class: 'mz-dl-note' }, '');
-    var bar = h('div', { class: 'mz-dl-bar' }, h('span', null));
-    var row = h('div', { class: 'mz-dl' }, btn, note, bar);
-    var busy = false;
-
-    function setBar(n, of) {
-      bar.firstChild.style.width = of ? Math.round((n / of) * 100) + '%' : '0%';
-      bar.hidden = !of;
-    }
-    function refresh() {
-      mzCachedCount(range).then(function (n) {
-        if (busy) return;
-        if (n >= total) {
-          btn.textContent = 'الجزء ' + ar(juz) + ' محفوظ ✓ (احذفه)';
-          note.textContent = ar(total) + ' صفحة محفوظة على الجهاز';
-          setBar(0, 0);
-        } else {
-          btn.textContent = 'حمّل الجزء ' + ar(juz);
-          note.textContent = n ? (ar(n) + ' من ' + ar(total) + ' صفحة محفوظة') : (ar(total) + ' صفحة تُحفظ للقراءة دون اتصال');
-          setBar(0, 0);
-        }
-        btn.disabled = false;
-      });
-    }
-
-    btn.addEventListener('click', function () {
-      if (busy) return;
-      busy = true;
-      btn.disabled = true;
-      mzCachedCount(range).then(function (n) {
-        if (n >= total) {
-          mzDropJuz(range).then(function () { busy = false; refresh(); });
-          return;
-        }
-        note.textContent = 'جارٍ التحميل…';
-        setBar(0, total);
-        mzDownloadJuz(juz, function (done, of) { setBar(done, of); }).then(function (ok) {
-          busy = false;
-          if (!ok) { note.textContent = 'تعذّر تحميل بعض الصفحات.'; btn.disabled = false; return; }
-          refresh();
-        });
-      });
-    });
-
-    refresh();
-    return row;
-  }
 
   views.mushaf = function (r) {
     var page = parseInt(r.a, 10) || 1;
@@ -3723,10 +3683,13 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
       }
 
       body.append(mzPageNode(page, function (shot) {
-        /* بديل عند تعذّر الصورة: النص المحفوظ في الجهاز */
-        var btn = h('button', { class: 'btn btn-ghost', type: 'button' }, 'اعرض النص');
-        btn.addEventListener('click', function () { shot.remove(); textPage(); fit(); });
-        shot.append(btn);
+        /* صفحة لم تُحفظ بعد ولا يوجد اتصال: نعرض النص المحفوظ بهدوء */
+        if (shot.parentNode) shot.parentNode.removeChild(shot);
+        textPage();
+        fit();
+        if (!body.querySelector('.mz-textnote')) {
+          body.insertBefore(h('p', { class: 'muted small mz-textnote', style: 'margin:0 0 8px' }, 'نسخة نصية — صورة هذه الصفحة لم تُحفظ بعد.'), body.firstChild);
+        }
       }));
 
       var st = pageStart(page), en = pageEnd(page);
@@ -3809,8 +3772,8 @@ html[data-theme="dark"] { --bg: #141a17; --surface: #1b2320; --surface-2: #222c2
         h('button', { class: 'mz-btn', type: 'button', disabled: page >= MUSHAF_N, onclick: function () { go(page + 1); } }, 'التالية')
       );
 
-      var dlRow = mzJuzRow(page);
-      node.append(strip, top, pageEl, dlRow, jumpBox, nav);
+      node.append(strip, top, pageEl, jumpBox, nav);
+      mzStartFill(page);
 
       /* ملاءمة الصفحة: السطر كما في المطبوع لا يلتفّ، فنصغّر الخط حتى يدخل عرضاً،
          ثم نوسّع تباعد السطور حتى تمتلئ الصفحة كما في المطبوع */
